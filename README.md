@@ -92,14 +92,13 @@ iMacStatus/
 通过 `host_statistics64()` 获取 VM 统计信息,包括活跃、非活跃、联动和压缩内存。使用 `sysctl` 获取交换区使用情况。
 
 ### 网络监控
-使用 `getifaddrs()` 和 `SystemConfiguration` framework 获取主网络接口的字节数,通过计算时间差值得出实时速度。
+使用 `SystemConfiguration` 获取主网络接口,再通过 Darwin sysctl 读取 `ifmibdata.if_data64` 的累计字节数,计算实时速度。当前系统不提供命名的 per-interface MIB 时,自动回退到等价的数值 MIB 查询。
 
 ### 磁盘监控
-使用 `FileManager` 的 `mountedVolumeURLs` API 获取挂载卷的容量信息。
+使用 `FileManager` 的 `mountedVolumeURLs` API 获取挂载卷容量,并通过 IOKit `IOBlockStorageDriver` 统计累计读写字节数,计算读写速度。
 
 ## 已知限制
 
-- 磁盘读写速度功能暂未完全实现(需要 IOKit 的 IOServiceMatching)
 - 网络统计仅支持主网络接口
 - 页面大小假定为 16KB(Apple Silicon 标准),Intel Mac 可能需要调整
 
@@ -108,7 +107,7 @@ iMacStatus/
 - [ ] 添加详细的弹出面板(PopoverView)
 - [ ] 支持自定义刷新间隔
 - [ ] 添加历史数据图表
-- [ ] 支持磁盘 I/O 速度监控(通过 IOKit)
+- [x] 支持磁盘 I/O 速度监控(通过 IOKit)
 - [ ] 添加温度和风扇监控
 - [ ] 支持自定义显示格式和颜色
 - [ ] 添加设置面板

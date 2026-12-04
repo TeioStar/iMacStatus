@@ -105,7 +105,7 @@ iMacStatus/
 - [ ] 修复 Swift 6 并发警告 (`@MainActor`)
 
 ### 🔸 中优先级
-- [ ] 磁盘 I/O 速度监控 (通过 IOKit)
+- [x] 磁盘 I/O 速度监控 (通过 IOKit)
 - [ ] GPU 监控
 - [ ] 温度和风扇监控
 - [ ] 电池信息 (笔记本)
@@ -136,7 +136,7 @@ iMacStatus/
    - Intel Mac 可能需要适配
 
 2. **功能限制**
-   - 磁盘 I/O 速度暂未实现
+   - 磁盘 I/O 按 IOBlockStorageDriver 的累计统计计算速度
    - 无详细面板,只有菜单
    - 无历史数据
 

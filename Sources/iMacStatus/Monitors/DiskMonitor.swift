@@ -1,4 +1,6 @@
 import Foundation
+import IOKit
+import IOKit.storage
 
 final class DiskMonitor {
     private var previousIO: (read: UInt64, write: UInt64, timestamp: Date)?
@@ -100,11 +102,61 @@ final class DiskMonitor {
     }
 
     private func getDiskIO() -> (read: UInt64, write: UInt64) {
-        // 磁盘 I/O 功能未实现
-        // TODO: 使用 IOKit IOServiceMatching 获取块设备统计
-        // 当前返回 0 表示功能不可用
-        let read: UInt64 = 0
-        let write: UInt64 = 0
-        return (read, write)
+        guard let matching = IOServiceMatching("IOBlockStorageDriver") else {
+            return (read: 0, write: 0)
+        }
+
+        var iterator: io_iterator_t = 0
+        guard IOServiceGetMatchingServices(
+            kIOMainPortDefault,
+            matching,
+            &iterator
+        ) == KERN_SUCCESS else {
+            return (read: 0, write: 0)
+        }
+        defer { IOObjectRelease(iterator) }
+
+        var totalRead: UInt64 = 0
+        var totalWrite: UInt64 = 0
+
+        while true {
+            let service = IOIteratorNext(iterator)
+            guard service != 0 else {
+                break
+            }
+            defer { IOObjectRelease(service) }
+
+            var properties: Unmanaged<CFMutableDictionary>?
+            guard IORegistryEntryCreateCFProperties(
+                service,
+                &properties,
+                kCFAllocatorDefault,
+                0
+            ) == KERN_SUCCESS,
+            let properties else {
+                continue
+            }
+
+            let dictionary = properties.takeRetainedValue() as NSDictionary
+            guard let statistics = dictionary.object(
+                forKey: kIOBlockStorageDriverStatisticsKey
+            ) as? NSDictionary else {
+                continue
+            }
+
+            if let read = statistics.object(
+                forKey: kIOBlockStorageDriverStatisticsBytesReadKey
+            ) as? NSNumber {
+                totalRead += read.uint64Value
+            }
+
+            if let write = statistics.object(
+                forKey: kIOBlockStorageDriverStatisticsBytesWrittenKey
+            ) as? NSNumber {
+                totalWrite += write.uint64Value
+            }
+        }
+
+        return (read: totalRead, write: totalWrite)
     }
 }

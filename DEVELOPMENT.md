@@ -62,14 +62,16 @@
 - Swap: 使用 `sysctl vm.swapusage`
 
 **NetworkMonitor**
-- API: `getifaddrs()` 获取网络接口信息
+- API: Darwin `sysctl` 获取 `ifmibdata.if_data64` 网络接口统计
 - 主接口: 通过 `SCDynamicStore` 获取 `PrimaryInterface`
 - 速度计算: `(当前字节数 - 上次字节数) / 时间差`
-- 注意: `ifi_ibytes/ifi_obytes` 是累计值
+- 注意: `ifi_ibytes/ifi_obytes` 是 64 位累计值;命名 MIB 不可用时回退到数值 MIB
 
 **DiskMonitor**
 - API: `FileManager.mountedVolumeURLs()`
 - 资源: `.volumeTotalCapacity` 和 `.volumeAvailableCapacity`
+- I/O: IOKit `IOBlockStorageDriver` 的 `Statistics` 字典
+- 统计项: `Bytes (Read)` / `Bytes (Write)` 累计值
 - 过滤: 排除 Time Machine、隐藏卷、网络卷
 
 #### 3. 状态栏层 (`MenuBar/`)
@@ -143,14 +145,10 @@ host_statistics64(
 页面大小在 Apple Silicon 上固定为 16KB (Intel 为 4KB)。
 
 #### Network Interfaces
-```c
-getifaddrs(&ifaddr);  // 获取所有网络接口
-// 遍历链表
-for (ptr = ifaddr; ptr != NULL; ptr = ptr->ifa_next) {
-    struct if_data *data = ptr->ifa_data;
-    // data->ifi_ibytes, data->ifi_obytes
-}
-freeifaddrs(ifaddr);
+```swift
+var data = ifmibdata()
+var size = MemoryLayout<ifmibdata>.size
+// sysctl / sysctlbyname 读取后使用 data.ifmd_data.ifi_ibytes/ifi_obytes
 ```
 
 ### 状态栏应用模式
