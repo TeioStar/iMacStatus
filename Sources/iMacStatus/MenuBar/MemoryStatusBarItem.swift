@@ -34,7 +34,4 @@ final class MemoryStatusBarItem: StatusBarItem {
         updateTitle(title)
     }
 
-    deinit {
-        timer?.invalidate()
-    }
 }

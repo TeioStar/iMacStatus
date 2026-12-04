@@ -1,6 +1,7 @@
 import AppKit
 
 @main
+@MainActor
 struct iMacStatusApp {
     static func main() {
         let app = NSApplication.shared

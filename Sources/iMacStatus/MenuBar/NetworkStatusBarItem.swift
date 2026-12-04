@@ -35,7 +35,4 @@ final class NetworkStatusBarItem: StatusBarItem {
         updateTitle(title)
     }
 
-    deinit {
-        timer?.invalidate()
-    }
 }

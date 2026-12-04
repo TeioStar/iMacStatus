@@ -29,17 +29,15 @@ final class DiskStatusBarItem: StatusBarItem {
 
     private func updateDisplay() {
         let disks = monitor.getCurrentMetrics()
-        guard let mainDisk = disks.first else {
+        // 明确选择根分区 "/"
+        guard let rootDisk = disks.first(where: { $0.mountPath == "/" }) ?? disks.first else {
             updateTitle("💾 --")
             return
         }
 
-        let free = FormatUtils.formatBytes(mainDisk.free)
+        let free = FormatUtils.formatBytes(rootDisk.free)
         let title = "💾 \(free)"
         updateTitle(title)
     }
 
-    deinit {
-        timer?.invalidate()
-    }
 }

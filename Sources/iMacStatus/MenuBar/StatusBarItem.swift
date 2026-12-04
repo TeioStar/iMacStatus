@@ -1,6 +1,7 @@
 import AppKit
 
 /// 状态栏项基类
+@MainActor
 class StatusBarItem {
     let statusItem: NSStatusItem
     private let button: NSStatusBarButton

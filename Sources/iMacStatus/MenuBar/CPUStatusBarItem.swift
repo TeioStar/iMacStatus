@@ -33,7 +33,4 @@ final class CPUStatusBarItem: StatusBarItem {
         updateTitle(title)
     }
 
-    deinit {
-        timer?.invalidate()
-    }
 }

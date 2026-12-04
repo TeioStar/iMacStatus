@@ -1,6 +1,7 @@
 import AppKit
 
 /// 应用委托,管理整个应用生命周期
+@MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cpuItem: CPUStatusBarItem?
     private var memoryItem: MemoryStatusBarItem?

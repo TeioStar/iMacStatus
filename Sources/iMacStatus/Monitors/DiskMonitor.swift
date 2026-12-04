@@ -12,7 +12,9 @@ final class DiskMonitor {
             includingResourceValuesForKeys: [
                 .volumeNameKey,
                 .volumeTotalCapacityKey,
-                .volumeAvailableCapacityKey
+                .volumeAvailableCapacityKey,
+                .volumeIsLocalKey,
+                .volumeIsBrowsableKey
             ]
         ) else {
             return []
@@ -40,12 +42,20 @@ final class DiskMonitor {
         for volume in mountedVolumes {
             do {
                 let resourceValues = try volume.resourceValues(
-                    forKeys: [.volumeNameKey, .volumeTotalCapacityKey, .volumeAvailableCapacityKey]
+                    forKeys: [
+                        .volumeNameKey,
+                        .volumeTotalCapacityKey,
+                        .volumeAvailableCapacityKey,
+                        .volumeIsLocalKey,
+                        .volumeIsBrowsableKey
+                    ]
                 )
 
                 guard let name = resourceValues.volumeName,
                       let totalCapacity = resourceValues.volumeTotalCapacity,
-                      let availableCapacity = resourceValues.volumeAvailableCapacity else {
+                      let availableCapacity = resourceValues.volumeAvailableCapacity,
+                      let isLocal = resourceValues.volumeIsLocal,
+                      let isBrowsable = resourceValues.volumeIsBrowsable else {
                     continue
                 }
 
@@ -53,10 +63,14 @@ final class DiskMonitor {
                 let free = UInt64(availableCapacity)
                 let used = total - free
 
-                // 只显示主要磁盘(过滤 Time Machine、网络等)
+                // 只显示本地可浏览的磁盘,过滤网络卷、隐藏卷、系统辅助卷
                 let path = volume.path
-                guard !path.hasPrefix("/Volumes/com.apple.TimeMachine"),
+                guard isLocal,
+                      isBrowsable,
+                      !path.hasPrefix("/Volumes/com.apple.TimeMachine"),
                       !path.contains("/."),
+                      !path.hasPrefix("/System/Volumes/"),
+                      !path.hasPrefix("/private/var/vm"),
                       total > 0 else {
                     continue
                 }
@@ -77,17 +91,20 @@ final class DiskMonitor {
             }
         }
 
-        return metrics
+        // 按挂载路径排序,根分区优先
+        return metrics.sorted { lhs, rhs in
+            if lhs.mountPath == "/" { return true }
+            if rhs.mountPath == "/" { return false }
+            return lhs.name < rhs.name
+        }
     }
 
     private func getDiskIO() -> (read: UInt64, write: UInt64) {
-        // 通过 sysctl 读取磁盘 I/O 统计
-        // 注意:这是系统级统计,不是单个磁盘
-        var read: UInt64 = 0
-        var write: UInt64 = 0
-
-        // 简化版本:实际应该使用 IOKit 获取更精确的数据
-        // 这里返回占位值,完整实现需要 IOKit 的 IOServiceMatching
+        // 磁盘 I/O 功能未实现
+        // TODO: 使用 IOKit IOServiceMatching 获取块设备统计
+        // 当前返回 0 表示功能不可用
+        let read: UInt64 = 0
+        let write: UInt64 = 0
         return (read, write)
     }
 }

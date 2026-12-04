@@ -78,15 +78,13 @@ final class NetworkMonitor {
             return nil
         }
 
-        guard let key = SCDynamicStoreKeyCreateNetworkGlobalEntity(
+        let key = SCDynamicStoreKeyCreateNetworkGlobalEntity(
             nil,
             kSCDynamicStoreDomainState,
             kSCEntNetIPv4
-        ) as? String else {
-            return nil
-        }
+        )
 
-        guard let dict = SCDynamicStoreCopyValue(dynamicStore, key as CFString) as? [String: Any],
+        guard let dict = SCDynamicStoreCopyValue(dynamicStore, key) as? [String: Any],
               let primaryInterface = dict["PrimaryInterface"] as? String else {
             return nil
         }
