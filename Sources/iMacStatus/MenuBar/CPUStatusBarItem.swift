@@ -60,8 +60,26 @@ final class CPUStatusBarItem: StatusBarItem {
     }
 
     private func startMonitoring() {
-        // 使用 RunLoop.Mode.common 确保在菜单跟踪期间 Timer 仍然触发
-        timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+        // 订阅设置变更通知
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSettingsChange),
+            name: .settingsDidChange,
+            object: nil
+        )
+
+        recreateTimer()
+        updateDisplay()
+    }
+
+    @objc private func handleSettingsChange() {
+        recreateTimer()
+    }
+
+    private func recreateTimer() {
+        timer?.invalidate()
+        let interval = Settings.shared.cpuRefreshInterval
+        timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             MainActor.assumeIsolated {
                 self.updateDisplay()
@@ -70,7 +88,6 @@ final class CPUStatusBarItem: StatusBarItem {
         if let timer = timer {
             RunLoop.main.add(timer, forMode: .common)
         }
-        updateDisplay()
     }
 
     private func updateDisplay() {
