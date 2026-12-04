@@ -20,7 +20,26 @@ final class DiskStatusBarItem: StatusBarItem {
     }
 
     private func startMonitoring() {
-        timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
+        // 订阅设置变更通知
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSettingsChange),
+            name: .settingsDidChange,
+            object: nil
+        )
+
+        recreateTimer()
+        updateDisplay()
+    }
+
+    @objc private func handleSettingsChange() {
+        recreateTimer()
+    }
+
+    private func recreateTimer() {
+        timer?.invalidate()
+        let interval = Settings.shared.diskRefreshInterval
+        timer = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             MainActor.assumeIsolated {
                 self.updateDisplay()
@@ -29,7 +48,6 @@ final class DiskStatusBarItem: StatusBarItem {
         if let timer = timer {
             RunLoop.main.add(timer, forMode: .common)
         }
-        updateDisplay()
     }
 
     private func updateDisplay() {

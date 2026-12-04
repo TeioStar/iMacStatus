@@ -1,0 +1,109 @@
+import Foundation
+
+/// 设置变更通知
+extension Notification.Name {
+    static let settingsDidChange = Notification.Name("settingsDidChange")
+}
+
+/// 设置管理类
+@MainActor
+final class Settings: ObservableObject {
+    static let shared = Settings()
+
+    // MARK: - 刷新间隔
+    @Published var cpuRefreshInterval: TimeInterval {
+        didSet {
+            UserDefaults.standard.set(cpuRefreshInterval, forKey: "cpuRefreshInterval")
+            postChangeNotification()
+        }
+    }
+
+    @Published var memoryRefreshInterval: TimeInterval {
+        didSet {
+            UserDefaults.standard.set(memoryRefreshInterval, forKey: "memoryRefreshInterval")
+            postChangeNotification()
+        }
+    }
+
+    @Published var networkRefreshInterval: TimeInterval {
+        didSet {
+            UserDefaults.standard.set(networkRefreshInterval, forKey: "networkRefreshInterval")
+            postChangeNotification()
+        }
+    }
+
+    @Published var diskRefreshInterval: TimeInterval {
+        didSet {
+            UserDefaults.standard.set(diskRefreshInterval, forKey: "diskRefreshInterval")
+            postChangeNotification()
+        }
+    }
+
+    // MARK: - 通用设置
+    @Published var launchAtLogin: Bool {
+        didSet {
+            UserDefaults.standard.set(launchAtLogin, forKey: "launchAtLogin")
+            postChangeNotification()
+        }
+    }
+
+    // MARK: - 显示设置
+    @Published var iconStyle: IconStyle {
+        didSet {
+            UserDefaults.standard.set(iconStyle.rawValue, forKey: "iconStyle")
+            postChangeNotification()
+        }
+    }
+
+    @Published var decimalPlaces: Int {
+        didSet {
+            UserDefaults.standard.set(decimalPlaces, forKey: "decimalPlaces")
+            postChangeNotification()
+        }
+    }
+
+    // MARK: - 图表设置
+    @Published var historyDataPoints: Int {
+        didSet {
+            UserDefaults.standard.set(historyDataPoints, forKey: "historyDataPoints")
+            postChangeNotification()
+        }
+    }
+
+    // MARK: - 初始化
+    private init() {
+        let defaults = UserDefaults.standard
+
+        // 刷新间隔默认值
+        self.cpuRefreshInterval = defaults.object(forKey: "cpuRefreshInterval") as? TimeInterval ?? 2.0
+        self.memoryRefreshInterval = defaults.object(forKey: "memoryRefreshInterval") as? TimeInterval ?? 2.0
+        self.networkRefreshInterval = defaults.object(forKey: "networkRefreshInterval") as? TimeInterval ?? 1.0
+        self.diskRefreshInterval = defaults.object(forKey: "diskRefreshInterval") as? TimeInterval ?? 3.0
+
+        // 通用设置默认值
+        self.launchAtLogin = defaults.bool(forKey: "launchAtLogin")
+
+        // 显示设置默认值
+        let iconStyleRaw = defaults.string(forKey: "iconStyle") ?? IconStyle.emoji.rawValue
+        self.iconStyle = IconStyle(rawValue: iconStyleRaw) ?? .emoji
+        self.decimalPlaces = defaults.object(forKey: "decimalPlaces") as? Int ?? 1
+
+        // 图表设置默认值
+        self.historyDataPoints = defaults.object(forKey: "historyDataPoints") as? Int ?? 60
+    }
+
+    // MARK: - 通知
+    private func postChangeNotification() {
+        NotificationCenter.default.post(name: .settingsDidChange, object: nil)
+    }
+
+    // MARK: - 嵌套类型
+    enum IconStyle: String, CaseIterable {
+        case emoji = "Emoji"
+        case sfSymbols = "SF Symbols"
+
+        var displayName: String {
+            return self.rawValue
+        }
+    }
+}

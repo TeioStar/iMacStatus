@@ -26,14 +26,9 @@ struct SystemActions {
         alert.runModal()
     }
 
-    /// 显示设置对话框（占位）
+    /// 打开设置窗口
     static func showSettings() {
-        let alert = NSAlert()
-        alert.messageText = "设置"
-        alert.informativeText = "设置窗口将在 Task 4 中实现"
-        alert.alertStyle = .informational
-        alert.addButton(withTitle: "确定")
-        alert.runModal()
+        NotificationCenter.default.post(name: .openSettings, object: nil)
     }
 
     /// 退出应用
