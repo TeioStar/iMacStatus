@@ -1,9 +1,11 @@
 import AppKit
 
 /// 内存状态栏项
+@MainActor
 final class MemoryStatusBarItem: StatusBarItem {
     private let monitor = MemoryMonitor()
     private var timer: Timer?
+    private var currentMetrics: MemoryMetrics?
 
     override init(title: String = "MEM: --") {
         super.init(title: title)
@@ -13,25 +15,45 @@ final class MemoryStatusBarItem: StatusBarItem {
 
     private func setupMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "内存信息", action: nil, keyEquivalent: ""))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
         setMenu(menu)
     }
 
     private func startMonitoring() {
-        timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.updateDisplay()
+        timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            MainActor.assumeIsolated {
+                self.updateDisplay()
+            }
         }
-        timer?.tolerance = 0.1
+        if let timer = timer {
+            RunLoop.main.add(timer, forMode: .common)
+        }
         updateDisplay()
     }
 
     private func updateDisplay() {
-        let metrics = monitor.getCurrentMetrics()
+        currentMetrics = monitor.getCurrentMetrics()
+        guard let metrics = currentMetrics else { return }
         let used = FormatUtils.formatBytes(metrics.used)
         let title = "🧠 \(used)"
         updateTitle(title)
     }
 
+    // No deinit needed - Timer cleanup handled automatically
+}
+
+// MARK: - NSMenuDelegate
+
+extension MemoryStatusBarItem: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        let metrics = self.monitor.getCurrentMetrics()
+        self.currentMetrics = metrics
+
+        menu.removeAllItems()
+        let newMenu = MenuBuilder.buildMemoryMenu(metrics: metrics)
+        for item in newMenu.items {
+            menu.addItem(item)
+        }
+    }
 }

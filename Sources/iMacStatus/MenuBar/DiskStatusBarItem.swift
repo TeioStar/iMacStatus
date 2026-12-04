@@ -1,9 +1,11 @@
 import AppKit
 
 /// 磁盘状态栏项
+@MainActor
 final class DiskStatusBarItem: StatusBarItem {
     private let monitor = DiskMonitor()
     private var timer: Timer?
+    private var currentDisks: [DiskMetrics] = []
 
     override init(title: String = "DISK: --") {
         super.init(title: title)
@@ -13,24 +15,27 @@ final class DiskStatusBarItem: StatusBarItem {
 
     private func setupMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "磁盘信息", action: nil, keyEquivalent: ""))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
         setMenu(menu)
     }
 
     private func startMonitoring() {
-        timer = Timer.scheduledTimer(withTimeInterval: 3.0, repeats: true) { [weak self] _ in
-            self?.updateDisplay()
+        timer = Timer(timeInterval: 3.0, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            MainActor.assumeIsolated {
+                self.updateDisplay()
+            }
         }
-        timer?.tolerance = 0.2
+        if let timer = timer {
+            RunLoop.main.add(timer, forMode: .common)
+        }
         updateDisplay()
     }
 
     private func updateDisplay() {
-        let disks = monitor.getCurrentMetrics()
+        currentDisks = monitor.getCurrentMetrics()
         // 明确选择根分区 "/"
-        guard let rootDisk = disks.first(where: { $0.mountPath == "/" }) ?? disks.first else {
+        guard let rootDisk = currentDisks.first(where: { $0.mountPath == "/" }) ?? currentDisks.first else {
             updateTitle("💾 --")
             return
         }
@@ -40,4 +45,20 @@ final class DiskStatusBarItem: StatusBarItem {
         updateTitle(title)
     }
 
+    // No deinit needed - Timer cleanup handled automatically
+}
+
+// MARK: - NSMenuDelegate
+
+extension DiskStatusBarItem: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        let disks = self.monitor.getCurrentMetrics()
+        self.currentDisks = disks
+
+        menu.removeAllItems()
+        let newMenu = MenuBuilder.buildDiskMenu(disks: disks)
+        for item in newMenu.items {
+            menu.addItem(item)
+        }
+    }
 }

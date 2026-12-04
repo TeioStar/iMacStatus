@@ -1,36 +1,77 @@
 import AppKit
 
 /// CPU 状态栏项
+@MainActor
 final class CPUStatusBarItem: StatusBarItem {
-    private let monitor = CPUMonitor()
+    private let monitor: CPUMonitor
+    private let popoverViewModel: CPUPopoverViewModel
     private var timer: Timer?
+    private var currentMetrics: CPUMetrics?
 
     override init(title: String = "CPU: --") {
+        let monitor = CPUMonitor()
+        let metrics = monitor.getCurrentMetrics()
+        let popoverViewModel = CPUPopoverViewModel(metrics: metrics)
+        self.monitor = monitor
+        self.popoverViewModel = popoverViewModel
+        currentMetrics = metrics
+
+        let popoverController = PopoverHostingController(
+            rootView: PopoverView(viewModel: popoverViewModel)
+        )
         super.init(title: title)
+        setPopoverController(popoverController)
         setupMenu()
         startMonitoring()
     }
 
     private func setupMenu() {
         let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "CPU 信息", action: nil, keyEquivalent: ""))
-        menu.addItem(NSMenuItem.separator())
-        menu.addItem(NSMenuItem(title: "退出", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
         setMenu(menu)
+        // 初始菜单内容会在 menuWillOpen 时构建
     }
 
     private func startMonitoring() {
-        timer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
-            self?.updateDisplay()
+        // 使用 RunLoop.Mode.common 确保在菜单跟踪期间 Timer 仍然触发
+        timer = Timer(timeInterval: 2.0, repeats: true) { [weak self] _ in
+            guard let self = self else { return }
+            MainActor.assumeIsolated {
+                self.updateDisplay()
+            }
         }
-        timer?.tolerance = 0.1
+        if let timer = timer {
+            RunLoop.main.add(timer, forMode: .common)
+        }
         updateDisplay()
     }
 
     private func updateDisplay() {
-        let metrics = monitor.getCurrentMetrics()
+        currentMetrics = monitor.getCurrentMetrics()
+        guard let metrics = currentMetrics else { return }
         let title = String(format: "⚙️ %.1f%%", metrics.usage)
         updateTitle(title)
+        popoverViewModel.update(with: metrics)
     }
 
+    isolated deinit {
+        timer?.invalidate()
+    }
+}
+
+// MARK: - NSMenuDelegate
+
+extension CPUStatusBarItem: NSMenuDelegate {
+    func menuWillOpen(_ menu: NSMenu) {
+        // 菜单即将打开时，重新获取最新数据并重建菜单
+        let metrics = monitor.getCurrentMetrics()
+        currentMetrics = metrics
+        popoverViewModel.update(with: metrics)
+
+        menu.removeAllItems()
+        let newMenu = MenuBuilder.buildCPUMenu(metrics: metrics)
+        for item in newMenu.items {
+            menu.addItem(item)
+        }
+    }
 }
