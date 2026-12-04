@@ -80,8 +80,43 @@ final class CPUStatusBarItem: StatusBarItem {
         let disks = diskMonitor.getCurrentMetrics()
         processMonitor.updateProcessList()
         guard let metrics = currentMetrics else { return }
-        let title = String(format: "⚙️ %.1f%%", metrics.usage)
-        updateTitle(title)
+
+        // 根据 iconStyle 设置决定显示方式
+        let iconStyle = Settings.shared.iconStyle
+        let usage = metrics.usage
+
+        switch iconStyle {
+        case .emoji:
+            let title = String(format: "⚙️ %.1f%%", usage)
+            updateTitle(title)
+
+        case .sfSymbols:
+            // 创建 SF Symbols 图标 + 彩色文本
+            let iconName = IconProvider.cpuIcon(usage: usage)
+            let color = IconProvider.cpuColor(usage: usage)
+
+            let attributedString = NSMutableAttributedString()
+
+            // 添加 SF Symbol 图标
+            if let image = IconProvider.createSymbolImage(systemName: iconName, color: color) {
+                let attachment = NSTextAttachment()
+                attachment.image = image
+                attributedString.append(NSAttributedString(attachment: attachment))
+            }
+
+            // 添加空格和百分比文本
+            let valueText = NSAttributedString(
+                string: String(format: " %.\(Settings.shared.decimalPlaces)f%%", usage),
+                attributes: [
+                    .foregroundColor: color,
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+                ]
+            )
+            attributedString.append(valueText)
+
+            updateAttributedTitle(attributedString)
+        }
+
         popoverViewModel.update(with: metrics)
         popoverViewModel.updateDetails(
             memoryMetrics: memoryMetrics,

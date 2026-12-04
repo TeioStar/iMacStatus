@@ -59,8 +59,38 @@ final class DiskStatusBarItem: StatusBarItem {
         }
 
         let free = FormatUtils.formatBytes(rootDisk.free)
-        let title = "💾 \(free)"
-        updateTitle(title)
+        let percentage = (Double(rootDisk.used) / Double(rootDisk.total)) * 100
+
+        let iconStyle = Settings.shared.iconStyle
+
+        switch iconStyle {
+        case .emoji:
+            let title = "💾 \(free)"
+            updateTitle(title)
+
+        case .sfSymbols:
+            let iconName = IconProvider.diskIcon(percentage: percentage)
+            let color = IconProvider.diskColor(percentage: percentage)
+
+            let attributedString = NSMutableAttributedString()
+
+            if let image = IconProvider.createSymbolImage(systemName: iconName, color: color) {
+                let attachment = NSTextAttachment()
+                attachment.image = image
+                attributedString.append(NSAttributedString(attachment: attachment))
+            }
+
+            let valueText = NSAttributedString(
+                string: " \(free)",
+                attributes: [
+                    .foregroundColor: color,
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+                ]
+            )
+            attributedString.append(valueText)
+
+            updateAttributedTitle(attributedString)
+        }
     }
 
     // No deinit needed - Timer cleanup handled automatically

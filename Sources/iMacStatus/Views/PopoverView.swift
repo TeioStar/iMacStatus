@@ -49,9 +49,11 @@ struct PopoverView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
+                // 顶部标题栏（带渐变背景）
                 HStack {
                     Image(systemName: "cpu")
                         .font(.title2)
+                        .foregroundColor(AppColorScheme.cpuColor(usage: viewModel.metrics.usage))
                     Text("CPU")
                         .font(.headline)
                     Spacer()
@@ -60,24 +62,43 @@ struct PopoverView: View {
                     Text("%")
                         .foregroundStyle(.secondary)
                 }
+                .padding()
+                .background(AppColorScheme.gradientBackground)
 
-                ProgressView(value: viewModel.metrics.usage, total: 100)
+                // 进度条和图表区域（卡片式）
+                VStack(spacing: 12) {
+                    ProgressView(value: viewModel.metrics.usage, total: 100)
+                        .tint(AppColorScheme.cpuColor(usage: viewModel.metrics.usage))
 
-                CPUChartView(history: history)
-
-                Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
-                    metricRow(title: "用户", value: viewModel.metrics.user)
-                    metricRow(title: "系统", value: viewModel.metrics.system)
-                    metricRow(title: "空闲", value: viewModel.metrics.idle)
+                    CPUChartView(history: history)
                 }
+                .padding()
+                .background(AppColorScheme.cardBackground)
+                .cornerRadius(AppColorScheme.cardCornerRadius)
+                .shadow(radius: AppColorScheme.cardShadowRadius)
+                .padding(.horizontal)
 
-                HStack {
-                    Label("\(viewModel.metrics.coreCount) 核", systemImage: "square.grid.2x2")
-                    Spacer()
-                    Text("\(viewModel.metrics.threadCount) 个逻辑处理器")
+                // 详细指标（卡片式）
+                VStack(spacing: 12) {
+                    Grid(alignment: .leading, horizontalSpacing: 24, verticalSpacing: 8) {
+                        metricRow(title: "用户", value: viewModel.metrics.user)
+                        metricRow(title: "系统", value: viewModel.metrics.system)
+                        metricRow(title: "空闲", value: viewModel.metrics.idle)
+                    }
+
+                    HStack {
+                        Label("\(viewModel.metrics.coreCount) 核", systemImage: "square.grid.2x2")
+                        Spacer()
+                        Text("\(viewModel.metrics.threadCount) 个逻辑处理器")
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                 }
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                .padding()
+                .background(AppColorScheme.cardBackground)
+                .cornerRadius(AppColorScheme.cardCornerRadius)
+                .shadow(radius: AppColorScheme.cardShadowRadius)
+                .padding(.horizontal)
 
                 Divider()
                 PerCoreView(metrics: viewModel.metrics.perCoreMetrics)

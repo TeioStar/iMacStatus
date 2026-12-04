@@ -61,6 +61,16 @@ struct LineChartView: View {
         Chart {
             ForEach(series) { series in
                 ForEach(series.points) { point in
+                    // 渐变填充区域
+                    AreaMark(
+                        x: .value("时间", point.timestamp),
+                        y: .value("数值", point.value),
+                        series: .value("系列", series.name)
+                    )
+                    .foregroundStyle(AppColorScheme.chartGradient(color: series.color))
+                    .interpolationMethod(.catmullRom)
+
+                    // 平滑曲线
                     LineMark(
                         x: .value("时间", point.timestamp),
                         y: .value("数值", point.value),
@@ -68,7 +78,7 @@ struct LineChartView: View {
                     )
                     .foregroundStyle(by: .value("系列", series.name))
                     .interpolationMethod(.catmullRom)
-                    .lineStyle(StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
+                    .lineStyle(StrokeStyle(lineWidth: 2.0, lineCap: .round, lineJoin: .round))
                 }
             }
         }
@@ -86,6 +96,8 @@ struct LineChartView: View {
                 AxisValueLabel {
                     if let numericValue = value.as(Double.self) {
                         Text(valueFormat.label(for: numericValue))
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
                 }
             }
@@ -93,10 +105,10 @@ struct LineChartView: View {
         .chartLegend(position: .top, alignment: .leading, spacing: 12)
         .chartPlotStyle { plotArea in
             plotArea
-                .background(.quaternary.opacity(0.12))
-                .clipShape(RoundedRectangle(cornerRadius: 6))
+                .background(.quaternary.opacity(0.08))
+                .clipShape(RoundedRectangle(cornerRadius: 8))
         }
-        .animation(.easeInOut(duration: 0.35), value: animationValue)
+        .animation(.easeInOut(duration: 0.3), value: animationValue)
         .accessibilityElement(children: .contain)
     }
 }

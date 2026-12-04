@@ -23,6 +23,11 @@ class StatusBarItem: NSObject {
         button.title = title
     }
 
+    /// 更新状态栏按钮的 attributed title（支持彩色图标+文本）
+    func updateAttributedTitle(_ attributedTitle: NSAttributedString) {
+        button.attributedTitle = attributedTitle
+    }
+
     func setMenu(_ menu: NSMenu) {
         contextMenu = menu
     }

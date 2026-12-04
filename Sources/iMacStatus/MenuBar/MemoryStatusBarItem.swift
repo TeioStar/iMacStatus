@@ -53,9 +53,40 @@ final class MemoryStatusBarItem: StatusBarItem {
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
         guard let metrics = currentMetrics else { return }
+
         let used = FormatUtils.formatBytes(metrics.used)
-        let title = "🧠 \(used)"
-        updateTitle(title)
+        let percentage = (Double(metrics.used) / Double(metrics.total)) * 100
+
+        let iconStyle = Settings.shared.iconStyle
+
+        switch iconStyle {
+        case .emoji:
+            let title = "🧠 \(used)"
+            updateTitle(title)
+
+        case .sfSymbols:
+            let iconName = IconProvider.memoryIcon(percentage: percentage)
+            let color = IconProvider.memoryColor(percentage: percentage)
+
+            let attributedString = NSMutableAttributedString()
+
+            if let image = IconProvider.createSymbolImage(systemName: iconName, color: color) {
+                let attachment = NSTextAttachment()
+                attachment.image = image
+                attributedString.append(NSAttributedString(attachment: attachment))
+            }
+
+            let valueText = NSAttributedString(
+                string: " \(used)",
+                attributes: [
+                    .foregroundColor: color,
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+                ]
+            )
+            attributedString.append(valueText)
+
+            updateAttributedTitle(attributedString)
+        }
     }
 
     // No deinit needed - Timer cleanup handled automatically

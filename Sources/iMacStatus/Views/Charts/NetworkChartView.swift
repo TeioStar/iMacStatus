@@ -5,8 +5,8 @@ struct NetworkChartView: View {
 
     private var series: [LineChartSeries] {
         [
-            makeSeries(id: "network-download", name: "下载", color: .blue, value: \NetworkMetrics.downloadSpeed),
-            makeSeries(id: "network-upload", name: "上传", color: .orange, value: \NetworkMetrics.uploadSpeed),
+            makeSeries(id: "network-download", name: "下载", color: AppColorScheme.networkDownloadColor, value: \NetworkMetrics.downloadSpeed),
+            makeSeries(id: "network-upload", name: "上传", color: AppColorScheme.networkUploadColor, value: \NetworkMetrics.uploadSpeed),
         ]
     }
 

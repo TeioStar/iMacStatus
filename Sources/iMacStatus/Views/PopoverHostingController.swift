@@ -31,6 +31,16 @@ final class PopoverHostingController {
         }
 
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+
+        // 添加淡入动画
+        if let contentView = popover.contentViewController?.view {
+            contentView.alphaValue = 0
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = 0.2
+                context.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                contentView.animator().alphaValue = 1
+            }
+        }
     }
 
     func close() {

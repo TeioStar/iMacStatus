@@ -53,10 +53,40 @@ final class NetworkStatusBarItem: StatusBarItem {
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
         guard let metrics = currentMetrics else { return }
+
         let down = FormatUtils.formatSpeed(metrics.downloadSpeed)
         let up = FormatUtils.formatSpeed(metrics.uploadSpeed)
-        let title = "🌐 ↓\(down) ↑\(up)"
-        updateTitle(title)
+
+        let iconStyle = Settings.shared.iconStyle
+
+        switch iconStyle {
+        case .emoji:
+            let title = "🌐 ↓\(down) ↑\(up)"
+            updateTitle(title)
+
+        case .sfSymbols:
+            let iconName = IconProvider.networkIcon()
+            let color = IconProvider.networkColor
+
+            let attributedString = NSMutableAttributedString()
+
+            if let image = IconProvider.createSymbolImage(systemName: iconName, color: color) {
+                let attachment = NSTextAttachment()
+                attachment.image = image
+                attributedString.append(NSAttributedString(attachment: attachment))
+            }
+
+            let valueText = NSAttributedString(
+                string: " ↓\(down) ↑\(up)",
+                attributes: [
+                    .foregroundColor: color,
+                    .font: NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+                ]
+            )
+            attributedString.append(valueText)
+
+            updateAttributedTitle(attributedString)
+        }
     }
 
     // No deinit needed - Timer cleanup handled automatically

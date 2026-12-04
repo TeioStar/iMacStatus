@@ -4,8 +4,11 @@ struct MemoryChartView: View {
     @ObservedObject var history: HistoryBuffer<MemoryMetrics>
 
     private var series: [LineChartSeries] {
-        [
-            makeSeries(id: "memory-used", name: "已用", color: .purple) { metrics in
+        let currentPercentage = history.dataPoints.last.map {
+            (Double($0.value.used) / Double($0.value.total)) * 100
+        } ?? 0
+        return [
+            makeSeries(id: "memory-used", name: "已用", color: AppColorScheme.memoryColor(percentage: currentPercentage)) { metrics in
                 Double(metrics.used)
             },
             makeSeries(id: "memory-available", name: "可用", color: .cyan) { metrics in

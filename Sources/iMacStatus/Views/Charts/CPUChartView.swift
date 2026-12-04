@@ -4,8 +4,9 @@ struct CPUChartView: View {
     @ObservedObject var history: HistoryBuffer<CPUMetrics>
 
     private var series: [LineChartSeries] {
-        [
-            makeSeries(id: "cpu-total", name: "总体", color: .blue, value: \CPUMetrics.usage),
+        let currentUsage = history.dataPoints.last?.value.usage ?? 0
+        return [
+            makeSeries(id: "cpu-total", name: "总体", color: AppColorScheme.cpuColor(usage: currentUsage), value: \CPUMetrics.usage),
             makeSeries(id: "cpu-user", name: "用户", color: .green, value: \CPUMetrics.user),
             makeSeries(id: "cpu-system", name: "系统", color: .orange, value: \CPUMetrics.system),
         ]
