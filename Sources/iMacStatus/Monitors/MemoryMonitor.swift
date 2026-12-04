@@ -1,7 +1,10 @@
 import Foundation
 import Darwin
 
+@MainActor
 final class MemoryMonitor {
+    let history = HistoryBuffer<MemoryMetrics>(maxSize: 60)
+
     func getCurrentMetrics() -> MemoryMetrics {
         var stats = vm_statistics64()
         var count = mach_msg_type_number_t(
@@ -26,11 +29,12 @@ final class MemoryMonitor {
         }
 
         guard result == KERN_SUCCESS else {
-            return MemoryMetrics(
+            return record(MemoryMetrics(
                 total: 0, used: 0, free: 0,
                 active: 0, inactive: 0, wired: 0,
-                compressed: 0, swapUsed: 0, pressureLevel: 1
-            )
+                compressed: 0, appMemory: 0, cachedFiles: 0,
+                swapUsed: 0, pressureLevel: 1
+            ))
         }
 
         // 动态获取页面大小 (Intel: 4KB, Apple Silicon: 16KB)
@@ -38,7 +42,7 @@ final class MemoryMonitor {
         var pageSize: vm_size_t = 0
         host_page_size(hostPort, &pageSize)
         let pageSizeBytes = UInt64(pageSize)
-        let total = ProcessInfo.processInfo.physicalMemory
+        let total = Foundation.ProcessInfo.processInfo.physicalMemory
 
         let active = UInt64(stats.active_count) * pageSizeBytes
         let inactive = UInt64(stats.inactive_count) * pageSizeBytes
@@ -82,7 +86,7 @@ final class MemoryMonitor {
             0
         )
 
-        return MemoryMetrics(
+        return record(MemoryMetrics(
             total: total,
             used: used,
             free: free,
@@ -90,8 +94,15 @@ final class MemoryMonitor {
             inactive: inactive,
             wired: wired,
             compressed: compressed,
+            appMemory: appMemory,
+            cachedFiles: inactive,
             swapUsed: swapUsed,
             pressureLevel: Int(pressureLevel)
-        )
+        ))
+    }
+
+    private func record(_ metrics: MemoryMetrics) -> MemoryMetrics {
+        history.append(metrics)
+        return metrics
     }
 }

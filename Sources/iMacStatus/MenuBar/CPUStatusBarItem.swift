@@ -4,6 +4,10 @@ import AppKit
 @MainActor
 final class CPUStatusBarItem: StatusBarItem {
     private let monitor: CPUMonitor
+    private let memoryMonitor: MemoryMonitor
+    private let networkMonitor: NetworkMonitor
+    private let diskMonitor: DiskMonitor
+    private let processMonitor: ProcessMonitor
     private let popoverViewModel: CPUPopoverViewModel
     private var timer: Timer?
     private var currentMetrics: CPUMetrics?
@@ -11,13 +15,36 @@ final class CPUStatusBarItem: StatusBarItem {
     override init(title: String = "CPU: --") {
         let monitor = CPUMonitor()
         let metrics = monitor.getCurrentMetrics()
-        let popoverViewModel = CPUPopoverViewModel(metrics: metrics)
+        let memoryMonitor = MemoryMonitor()
+        let networkMonitor = NetworkMonitor()
+        let diskMonitor = DiskMonitor()
+        let processMonitor = ProcessMonitor()
+        let memoryMetrics = memoryMonitor.getCurrentMetrics()
+        _ = networkMonitor.getCurrentMetrics()
+        let disks = diskMonitor.getCurrentMetrics()
+        processMonitor.updateProcessList()
+        let popoverViewModel = CPUPopoverViewModel(
+            metrics: metrics,
+            memoryMetrics: memoryMetrics,
+            networkInterfaces: networkMonitor.allInterfaces,
+            primaryInterfaceName: networkMonitor.primaryInterface?.name,
+            disks: disks
+        )
         self.monitor = monitor
+        self.memoryMonitor = memoryMonitor
+        self.networkMonitor = networkMonitor
+        self.diskMonitor = diskMonitor
+        self.processMonitor = processMonitor
         self.popoverViewModel = popoverViewModel
         currentMetrics = metrics
 
         let popoverController = PopoverHostingController(
-            rootView: PopoverView(viewModel: popoverViewModel)
+            rootView: PopoverView(
+                viewModel: popoverViewModel,
+                history: monitor.history,
+                processMonitor: processMonitor
+            ),
+            contentSize: NSSize(width: 380, height: 680)
         )
         super.init(title: title)
         setPopoverController(popoverController)
@@ -48,10 +75,20 @@ final class CPUStatusBarItem: StatusBarItem {
 
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
+        let memoryMetrics = memoryMonitor.getCurrentMetrics()
+        _ = networkMonitor.getCurrentMetrics()
+        let disks = diskMonitor.getCurrentMetrics()
+        processMonitor.updateProcessList()
         guard let metrics = currentMetrics else { return }
         let title = String(format: "⚙️ %.1f%%", metrics.usage)
         updateTitle(title)
         popoverViewModel.update(with: metrics)
+        popoverViewModel.updateDetails(
+            memoryMetrics: memoryMetrics,
+            networkInterfaces: networkMonitor.allInterfaces,
+            primaryInterfaceName: networkMonitor.primaryInterface?.name,
+            disks: disks
+        )
     }
 
     isolated deinit {

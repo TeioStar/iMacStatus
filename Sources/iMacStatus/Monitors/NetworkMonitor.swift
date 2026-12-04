@@ -1,12 +1,21 @@
 import Foundation
 import SystemConfiguration
 
-final class NetworkMonitor {
-    private var previousBytes: (upload: UInt64, download: UInt64, timestamp: Date, interface: String)?
-    private var currentInterface: String?
+@MainActor
+final class NetworkMonitor: ObservableObject {
+    let history = HistoryBuffer<NetworkMetrics>(maxSize: 60)
+    @Published private(set) var allInterfaces: [NetworkInterfaceMetrics] = []
+    @Published private(set) var primaryInterface: NetworkInterfaceMetrics?
+
+    private struct InterfaceSample {
+        let upload: UInt64
+        let download: UInt64
+        let timestamp: Date
+    }
+
+    private var previousInterfaceSamples: [String: InterfaceSample] = [:]
 
     init() {
-        self.currentInterface = NetworkMonitor.getPrimaryInterface()
         // 初始化时读取一次建立基线
         _ = getCurrentMetrics()
     }
@@ -14,86 +23,83 @@ final class NetworkMonitor {
     func getCurrentMetrics() -> NetworkMetrics {
         // 每次检查主接口是否变化
         let detectedInterface = NetworkMonitor.getPrimaryInterface() ?? "en0"
+        let currentBytes = getAllNetworkBytes()
+        let now = Date()
 
-        // 如果接口变化,重置基线
-        if currentInterface != detectedInterface {
-            currentInterface = detectedInterface
-            previousBytes = nil
-        }
-
-        let result = getNetworkBytes(interface: detectedInterface)
-        guard let (currentUpload, currentDownload) = result else {
-            // 读取失败,重置基线
-            previousBytes = nil
-            return NetworkMetrics(
+        guard !currentBytes.isEmpty else {
+            previousInterfaceSamples = [:]
+            allInterfaces = []
+            primaryInterface = nil
+            return record(NetworkMetrics(
                 uploadSpeed: 0,
                 downloadSpeed: 0,
                 totalUpload: 0,
                 totalDownload: 0,
                 interfaceName: detectedInterface
+            ))
+        }
+
+        var nextSamples: [String: InterfaceSample] = [:]
+        var interfaceMetrics: [NetworkInterfaceMetrics] = []
+
+        for (name, bytes) in currentBytes {
+            var uploadSpeed: UInt64 = 0
+            var downloadSpeed: UInt64 = 0
+
+            if let previous = previousInterfaceSamples[name],
+               bytes.upload >= previous.upload,
+               bytes.download >= previous.download {
+                let elapsed = now.timeIntervalSince(previous.timestamp)
+                if elapsed > 0 {
+                    uploadSpeed = UInt64(Double(bytes.upload - previous.upload) / elapsed)
+                    downloadSpeed = UInt64(Double(bytes.download - previous.download) / elapsed)
+                }
+            }
+
+            nextSamples[name] = InterfaceSample(
+                upload: bytes.upload,
+                download: bytes.download,
+                timestamp: now
             )
+            interfaceMetrics.append(NetworkInterfaceMetrics(
+                name: name,
+                uploadSpeed: uploadSpeed,
+                downloadSpeed: downloadSpeed,
+                totalUploaded: bytes.upload,
+                totalDownloaded: bytes.download
+            ))
         }
 
-        let now = Date()
-        var uploadSpeed: UInt64 = 0
-        var downloadSpeed: UInt64 = 0
-
-        if let prev = previousBytes {
-            // 检查接口是否一致
-            guard prev.interface == detectedInterface else {
-                // 接口变化,重建基线
-                previousBytes = (currentUpload, currentDownload, now, detectedInterface)
-                return NetworkMetrics(
-                    uploadSpeed: 0,
-                    downloadSpeed: 0,
-                    totalUpload: currentUpload,
-                    totalDownload: currentDownload,
-                    interfaceName: detectedInterface
-                )
-            }
-
-            let timeDelta = now.timeIntervalSince(prev.timestamp)
-
-            // 检测回绕或异常重置
-            if currentUpload < prev.upload || currentDownload < prev.download {
-                // 回绕,重建基线
-                previousBytes = (currentUpload, currentDownload, now, detectedInterface)
-                return NetworkMetrics(
-                    uploadSpeed: 0,
-                    downloadSpeed: 0,
-                    totalUpload: currentUpload,
-                    totalDownload: currentDownload,
-                    interfaceName: detectedInterface
-                )
-            }
-
-            if timeDelta > 0 {
-                let uploadDelta = currentUpload - prev.upload
-                let downloadDelta = currentDownload - prev.download
-
-                uploadSpeed = UInt64(Double(uploadDelta) / timeDelta)
-                downloadSpeed = UInt64(Double(downloadDelta) / timeDelta)
-            }
+        previousInterfaceSamples = nextSamples
+        allInterfaces = interfaceMetrics.sorted { lhs, rhs in
+            if lhs.name == detectedInterface { return true }
+            if rhs.name == detectedInterface { return false }
+            return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
         }
+        primaryInterface = allInterfaces.first(where: { $0.name == detectedInterface })
+            ?? allInterfaces.first
 
-        previousBytes = (currentUpload, currentDownload, now, detectedInterface)
+        let primary = primaryInterface
 
-        return NetworkMetrics(
-            uploadSpeed: uploadSpeed,
-            downloadSpeed: downloadSpeed,
-            totalUpload: currentUpload,
-            totalDownload: currentDownload,
-            interfaceName: detectedInterface
-        )
+        return record(NetworkMetrics(
+            uploadSpeed: primary?.uploadSpeed ?? 0,
+            downloadSpeed: primary?.downloadSpeed ?? 0,
+            totalUpload: primary?.totalUploaded ?? 0,
+            totalDownload: primary?.totalDownloaded ?? 0,
+            interfaceName: primary?.name ?? detectedInterface
+        ))
     }
 
-    private func getNetworkBytes(interface: String) -> (upload: UInt64, download: UInt64)? {
-        var upload: UInt64 = 0
-        var download: UInt64 = 0
+    private func record(_ metrics: NetworkMetrics) -> NetworkMetrics {
+        history.append(metrics)
+        return metrics
+    }
 
+    private func getAllNetworkBytes() -> [String: (upload: UInt64, download: UInt64)] {
+        var result: [String: (upload: UInt64, download: UInt64)] = [:]
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else {
-            return nil
+            return [:]
         }
 
         defer { freeifaddrs(ifaddr) }
@@ -101,20 +107,19 @@ final class NetworkMonitor {
         for ptr in sequence(first: firstAddr, next: { $0.pointee.ifa_next }) {
             let iface = ptr.pointee
             let name = String(cString: iface.ifa_name)
+            guard name != "lo0",
+                  iface.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
+                  (iface.ifa_flags & UInt32(IFF_UP)) != 0,
+                  let data = iface.ifa_data else { continue }
 
-            // 只统计主接口
-            guard name == interface else { continue }
-
-            if let data = iface.ifa_data {
-                // 仍使用 if_data,但累计多次采样避免 32 位回绕问题
-                // 实际字节数可能更大,但增量和速度计算仍然准确
-                let networkData = data.assumingMemoryBound(to: if_data.self).pointee
-                upload += UInt64(networkData.ifi_obytes)
-                download += UInt64(networkData.ifi_ibytes)
-            }
+            let networkData = data.assumingMemoryBound(to: if_data.self).pointee
+            result[name] = (
+                upload: UInt64(networkData.ifi_obytes),
+                download: UInt64(networkData.ifi_ibytes)
+            )
         }
 
-        return (upload, download)
+        return result
     }
 
     private static func getPrimaryInterface() -> String? {
