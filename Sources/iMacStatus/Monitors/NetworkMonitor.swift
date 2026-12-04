@@ -1,4 +1,5 @@
 import Foundation
+import Darwin
 import SystemConfiguration
 
 @MainActor
@@ -95,8 +96,9 @@ final class NetworkMonitor: ObservableObject {
         return metrics
     }
 
+    /// 枚举所有活跃（UP、非回环）网络接口，并使用 64 位累计字节数读取。
     private func getAllNetworkBytes() -> [String: (upload: UInt64, download: UInt64)] {
-        var result: [String: (upload: UInt64, download: UInt64)] = [:]
+        var names: Set<String> = []
         var ifaddr: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&ifaddr) == 0, let firstAddr = ifaddr else {
             return [:]
@@ -109,17 +111,70 @@ final class NetworkMonitor: ObservableObject {
             let name = String(cString: iface.ifa_name)
             guard name != "lo0",
                   iface.ifa_addr?.pointee.sa_family == UInt8(AF_LINK),
-                  (iface.ifa_flags & UInt32(IFF_UP)) != 0,
-                  let data = iface.ifa_data else { continue }
-
-            let networkData = data.assumingMemoryBound(to: if_data.self).pointee
-            result[name] = (
-                upload: UInt64(networkData.ifi_obytes),
-                download: UInt64(networkData.ifi_ibytes)
-            )
+                  (iface.ifa_flags & UInt32(IFF_UP)) != 0 else { continue }
+            names.insert(name)
         }
 
+        var result: [String: (upload: UInt64, download: UInt64)] = [:]
+        for name in names {
+            if let bytes = getNetworkBytes(interface: name) {
+                result[name] = bytes
+            }
+        }
         return result
+    }
+
+    /// 通过 ifmibdata.if_data64 读取单个接口的 64 位累计收发字节数。
+    /// 优先使用命名 sysctl，失败时回退到数值 MIB。
+    private func getNetworkBytes(interface: String) -> (upload: UInt64, download: UInt64)? {
+        let interfaceIndex = interface.withCString(if_nametoindex)
+        guard interfaceIndex > 0 else {
+            return nil
+        }
+
+        var networkData = ifmibdata()
+        var dataSize = MemoryLayout<ifmibdata>.size
+
+        let sysctlName = "net.link.generic.ifdata.\(interfaceIndex).\(IFDATA_GENERAL)"
+        let namedResult = sysctlName.withCString { name in
+            withUnsafeMutablePointer(to: &networkData) { dataPointer in
+                sysctlbyname(name, dataPointer, &dataSize, nil, 0)
+            }
+        }
+
+        if namedResult != 0 {
+            var mib = [
+                CTL_NET,
+                PF_LINK,
+                NETLINK_GENERIC,
+                IFMIB_IFDATA,
+                Int32(interfaceIndex),
+                IFDATA_GENERAL
+            ]
+            let mibCount = mib.count
+            dataSize = MemoryLayout<ifmibdata>.size
+            let mibResult = mib.withUnsafeMutableBufferPointer { mibPointer in
+                withUnsafeMutablePointer(to: &networkData) { dataPointer in
+                    sysctl(
+                        mibPointer.baseAddress,
+                        u_int(mibCount),
+                        dataPointer,
+                        &dataSize,
+                        nil,
+                        0
+                    )
+                }
+            }
+
+            guard mibResult == 0 else {
+                return nil
+            }
+        }
+
+        return (
+            upload: networkData.ifmd_data.ifi_obytes,
+            download: networkData.ifmd_data.ifi_ibytes
+        )
     }
 
     private static func getPrimaryInterface() -> String? {
