@@ -13,17 +13,27 @@ struct CPUMetrics {
 /// 内存指标数据
 struct MemoryMetrics {
     let total: UInt64          // 总内存 (bytes)
-    let used: UInt64           // 已用内存
+    let used: UInt64           // 已用内存 (App Memory + Wired + Compressed)
     let free: UInt64           // 空闲内存
     let active: UInt64         // 活跃内存
     let inactive: UInt64       // 非活跃内存
     let wired: UInt64          // 联动内存
     let compressed: UInt64     // 压缩内存
     let swapUsed: UInt64       // 交换区使用
+    let pressureLevel: Int     // 内存压力 (1=正常, 2=警告, 4=严重)
 
     var usagePercentage: Double {
         guard total > 0 else { return 0 }
         return Double(used) / Double(total) * 100
+    }
+
+    var pressureStatus: String {
+        switch pressureLevel {
+        case 1: return "正常"
+        case 2: return "警告"
+        case 4: return "严重"
+        default: return "未知"
+        }
     }
 }
 

@@ -29,7 +29,7 @@ final class MemoryMonitor {
             return MemoryMetrics(
                 total: 0, used: 0, free: 0,
                 active: 0, inactive: 0, wired: 0,
-                compressed: 0, swapUsed: 0
+                compressed: 0, swapUsed: 0, pressureLevel: 1
             )
         }
 
@@ -45,8 +45,14 @@ final class MemoryMonitor {
         let wired = UInt64(stats.wire_count) * pageSizeBytes
         let compressed = UInt64(stats.compressor_page_count) * pageSizeBytes
         let free = UInt64(stats.free_count) * pageSizeBytes
+        let purgeable = UInt64(stats.purgeable_count) * pageSizeBytes
+        let internalPages = UInt64(stats.internal_page_count) * pageSizeBytes
 
-        let used = active + inactive + wired + compressed
+        // App Memory = internal pages - purgeable (Activity Monitor 算法)
+        let appMemory = internalPages > purgeable ? internalPages - purgeable : 0
+
+        // 已用内存 = App Memory + Wired + Compressed (与 Activity Monitor 一致)
+        let used = appMemory + wired + compressed
 
         // 获取 swap 信息
         var swapUsed: UInt64 = 0
@@ -65,6 +71,17 @@ final class MemoryMonitor {
             swapUsed = swapInfo.xsu_used
         }
 
+        // 获取内存压力级别 (1=正常, 2=警告, 4=严重)
+        var pressureLevel: Int32 = 0
+        var pressureSize = MemoryLayout<Int32>.size
+        sysctlbyname(
+            "kern.memorystatus_vm_pressure_level",
+            &pressureLevel,
+            &pressureSize,
+            nil,
+            0
+        )
+
         return MemoryMetrics(
             total: total,
             used: used,
@@ -73,7 +90,8 @@ final class MemoryMonitor {
             inactive: inactive,
             wired: wired,
             compressed: compressed,
-            swapUsed: swapUsed
+            swapUsed: swapUsed,
+            pressureLevel: Int(pressureLevel)
         )
     }
 }
