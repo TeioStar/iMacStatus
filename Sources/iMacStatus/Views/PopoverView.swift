@@ -66,6 +66,19 @@ final class DiskPopoverViewModel: ObservableObject {
     }
 }
 
+@MainActor
+final class PowerPopoverViewModel: ObservableObject {
+    @Published private(set) var metrics: PowerMetrics
+
+    init(metrics: PowerMetrics) {
+        self.metrics = metrics
+    }
+
+    func update(with metrics: PowerMetrics) {
+        self.metrics = metrics
+    }
+}
+
 struct PopoverView: View {
     @ObservedObject var viewModel: CPUPopoverViewModel
     @ObservedObject var history: HistoryBuffer<CPUMetrics>
@@ -229,6 +242,73 @@ struct DiskPopoverView: View {
 
     private func formatOptionalSpeed(_ speed: UInt64?) -> String {
         speed.map(FormatUtils.formatSpeed) ?? "--"
+    }
+}
+
+struct PowerPopoverView: View {
+    @ObservedObject var viewModel: PowerPopoverViewModel
+    @ObservedObject var history: HistoryBuffer<PowerMetrics>
+
+    private var peakWatts: Double? {
+        history.dataPoints.compactMap(\.value.totalWatts).max()
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                popoverHeader(
+                    title: "功耗",
+                    systemImage: "bolt.fill",
+                    value: formatPower(viewModel.metrics.totalWatts),
+                    color: .orange
+                )
+
+                metricCard {
+                    HStack(alignment: .lastTextBaseline, spacing: 5) {
+                        Text(viewModel.metrics.totalWatts.map { String(format: "%.1f", $0) } ?? "—")
+                            .font(.system(size: 40, weight: .bold, design: .rounded))
+                            .monospacedDigit()
+                        Text("W")
+                            .font(.headline)
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 2) {
+                            Text("近 60s 峰值")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                            Text(formatPower(peakWatts))
+                                .font(.callout.monospacedDigit())
+                        }
+                    }
+                    PowerChartView(history: history)
+                }
+
+                if let components = viewModel.metrics.breakdown?.availableComponents,
+                   !components.isEmpty {
+                    metricCard {
+                        ForEach(components, id: \.name) { component in
+                            HStack {
+                                Text(component.name)
+                                Spacer()
+                                Text(formatPower(component.watts))
+                                    .monospacedDigit()
+                            }
+                            .font(.callout)
+                        }
+                    }
+                }
+
+                Text("总功耗来自 AppleSmartBattery；分项仅在 IOReport 提供可靠通道时显示。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(18)
+        }
+        .frame(width: 380)
+    }
+
+    private func formatPower(_ watts: Double?) -> String {
+        watts.map { String(format: "%.1f W", $0) } ?? "—"
     }
 }
 

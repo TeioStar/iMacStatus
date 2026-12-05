@@ -158,6 +158,29 @@ final class MenuBuilder {
         return menu
     }
 
+    // MARK: - Power Menu
+
+    static func buildPowerMenu(metrics: PowerMetrics) -> NSMenu {
+        let menu = NSMenu()
+        let title = metrics.totalWatts.map {
+            String(format: "⚡ 功耗: %.1f W", $0)
+        } ?? "⚡ 功耗: —"
+        let titleItem = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        titleItem.isEnabled = false
+        menu.addItem(titleItem)
+
+        if let components = metrics.breakdown?.availableComponents, !components.isEmpty {
+            menu.addItem(NSMenuItem.separator())
+            for component in components {
+                menu.addItem(createInfoItem(component.name, String(format: "%.1f W", component.watts)))
+            }
+        }
+
+        menu.addItem(NSMenuItem.separator())
+        addActionItems(to: menu)
+        return menu
+    }
+
     // MARK: - Helper Methods
 
     /// 创建信息项（左对齐标签，右对齐值）

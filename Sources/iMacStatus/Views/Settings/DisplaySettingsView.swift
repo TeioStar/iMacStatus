@@ -29,6 +29,10 @@ struct DisplaySettingsView: View {
                 displayModePicker("内存", selection: $settings.memoryMenuBarDisplayMode)
                 displayModePicker("网络", selection: $settings.networkMenuBarDisplayMode)
                 displayModePicker("磁盘", selection: $settings.diskMenuBarDisplayMode)
+                displayModePicker("功耗", selection: $settings.powerMenuBarDisplayMode)
+
+                Toggle("显示功耗状态项", isOn: $settings.powerItemVisible)
+                Toggle("固定网络状态项宽度", isOn: $settings.networkFixedWidth)
 
                 Text("趋势线会叠加当前值，柱状图仅显示最近采样。")
                     .font(.caption)

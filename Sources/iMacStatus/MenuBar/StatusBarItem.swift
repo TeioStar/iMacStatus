@@ -56,6 +56,11 @@ class StatusBarItem: NSObject {
         contextMenu = menu
     }
 
+    func removeFromStatusBar() {
+        popoverController?.close()
+        NSStatusBar.system.removeStatusItem(statusItem)
+    }
+
     func showPopover() {
         popoverController?.show(relativeTo: button)
     }

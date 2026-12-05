@@ -18,6 +18,7 @@ enum LineChartValueFormat {
     case percentage
     case bytes
     case bytesPerSecond
+    case watts
 
     func label(for value: Double) -> String {
         switch self {
@@ -27,6 +28,8 @@ enum LineChartValueFormat {
             return Self.compactByteLabel(value)
         case .bytesPerSecond:
             return "\(Self.compactByteLabel(value))/s"
+        case .watts:
+            return String(format: "%.1f W", value)
         }
     }
 

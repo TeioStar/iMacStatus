@@ -8,6 +8,8 @@
 - **内存监控** 🧠 - 显示已用内存大小
 - **网络监控** 🌐 - 显示实时上传/下载速度
 - **磁盘监控** 💾 - 显示可用磁盘空间
+- **功耗监控** ⚡ - 无特权读取系统输入功耗，支持 60 秒历史与可用分项
+- **稳定布局** - 网络速率采用固定宽度列，数值变化不会推动其它状态项
 
 ## 技术栈
 
@@ -49,7 +51,7 @@ swift run
 
 ## 使用方法
 
-1. 启动应用后,状态栏会出现 4 个监控图标
+1. 启动应用后,状态栏默认出现 5 个监控项（CPU/内存/网络/磁盘/功耗）
 2. 点击任意图标查看详细菜单
 3. 右键或选择"退出"可关闭应用
 4. 应用在后台自动刷新数据:
@@ -70,13 +72,15 @@ iMacStatus/
 │   │   ├── CPUMonitor.swift
 │   │   ├── MemoryMonitor.swift
 │   │   ├── NetworkMonitor.swift
-│   │   └── DiskMonitor.swift
+│   │   ├── DiskMonitor.swift
+│   │   └── PowerMonitor.swift
 │   ├── MenuBar/                   # 状态栏组件
 │   │   ├── StatusBarItem.swift
 │   │   ├── CPUStatusBarItem.swift
 │   │   ├── MemoryStatusBarItem.swift
 │   │   ├── NetworkStatusBarItem.swift
-│   │   └── DiskStatusBarItem.swift
+│   │   ├── DiskStatusBarItem.swift
+│   │   └── PowerStatusBarItem.swift
 │   └── Utils/
 │       └── Formatters.swift       # 数据格式化工具
 ├── Package.swift                  # SPM 配置
@@ -96,6 +100,9 @@ iMacStatus/
 
 ### 磁盘监控
 使用 `FileManager` 的 `mountedVolumeURLs` API 获取挂载卷容量,并通过 IOKit `IOBlockStorageDriver` 统计累计读写字节数,计算读写速度。
+
+### 功耗监控
+无需 root 或辅助进程，直接读取 IOKit `AppleSmartBattery` 的 `PowerTelemetryData.SystemPowerIn`；缺失时回退到输入电压与电流。CPU/GPU/ANE/内存等分项仅在 IOReport 提供可靠通道时显示。
 
 ## 已知限制
 

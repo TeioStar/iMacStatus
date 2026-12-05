@@ -107,3 +107,30 @@ struct DiskMetrics: Identifiable, Sendable {
 struct DiskUsageSample: Sendable {
     let usagePercentage: Double
 }
+
+/// 功耗分项。IOReport 并非所有系统都公开这些通道，因此每项均可缺失。
+struct PowerBreakdown: Sendable {
+    let cpuWatts: Double?
+    let gpuWatts: Double?
+    let aneWatts: Double?
+    let memoryWatts: Double?
+    let otherWatts: Double?
+
+    var availableComponents: [(name: String, watts: Double)] {
+        [
+            ("CPU", cpuWatts),
+            ("GPU", gpuWatts),
+            ("ANE", aneWatts),
+            ("内存", memoryWatts),
+            ("其它", otherWatts),
+        ].compactMap { name, watts in
+            watts.map { (name, $0) }
+        }
+    }
+}
+
+/// 系统输入功耗快照。
+struct PowerMetrics: Sendable {
+    let totalWatts: Double?
+    let breakdown: PowerBreakdown?
+}

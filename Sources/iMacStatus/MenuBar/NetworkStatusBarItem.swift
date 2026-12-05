@@ -95,13 +95,26 @@ final class NetworkStatusBarItem: StatusBarItem {
                 mode: displayMode,
                 samples: samples,
                 color: IconProvider.networkColor,
-                overlayText: overlay
+                overlayText: overlay,
+                reservedOverlayWidth: Settings.shared.networkFixedWidth
+                    ? MenuBarRenderer.networkOverlayWidth
+                    : nil
             ) {
                 updateImage(
                     image,
                     accessibilityDescription: "网络 ↓\(down) ↑\(up)，峰值 \(FormatUtils.formatSpeed(currentActivity))"
                 )
             }
+            return
+        }
+
+        if Settings.shared.networkFixedWidth {
+            let image = MenuBarRenderer.renderNetworkText(
+                downloadBytesPerSecond: metrics.downloadSpeed,
+                uploadBytesPerSecond: metrics.uploadSpeed,
+                iconStyle: iconStyle
+            )
+            updateImage(image, accessibilityDescription: "网络 ↓\(down) ↑\(up)")
             return
         }
 

@@ -8,17 +8,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var memoryItem: MemoryStatusBarItem?
     private var networkItem: NetworkStatusBarItem?
     private var diskItem: DiskStatusBarItem?
+    private var powerItem: PowerStatusBarItem?
     private var settingsWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 初始化设置
         _ = Settings.shared
 
-        // 创建状态栏项目
+        // 按 CPU、内存、网络、磁盘、功耗的顺序注册状态栏项目。
         cpuItem = CPUStatusBarItem()
         memoryItem = MemoryStatusBarItem()
         networkItem = NetworkStatusBarItem()
         diskItem = DiskStatusBarItem()
+        updatePowerItemVisibility()
 
         // 注册打开设置窗口的通知
         NotificationCenter.default.addObserver(
@@ -27,8 +29,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: .openSettings,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleSettingsChange),
+            name: .settingsDidChange,
+            object: nil
+        )
 
         print("iMacStatus 已启动")
+    }
+
+    @objc private func handleSettingsChange() {
+        updatePowerItemVisibility()
+    }
+
+    private func updatePowerItemVisibility() {
+        if Settings.shared.powerItemVisible {
+            if powerItem == nil {
+                powerItem = PowerStatusBarItem()
+            }
+        } else if let powerItem {
+            powerItem.removeFromStatusBar()
+            self.powerItem = nil
+        }
     }
 
     func applicationWillTerminate(_ notification: Notification) {

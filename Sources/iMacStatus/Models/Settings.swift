@@ -78,6 +78,24 @@ final class Settings: ObservableObject {
         didSet { persist(diskMenuBarDisplayMode, forKey: "diskMenuBarDisplayMode") }
     }
 
+    @Published var powerMenuBarDisplayMode: MenuBarDisplayMode {
+        didSet { persist(powerMenuBarDisplayMode, forKey: "powerMenuBarDisplayMode") }
+    }
+
+    @Published var powerItemVisible: Bool {
+        didSet {
+            UserDefaults.standard.set(powerItemVisible, forKey: "powerItemVisible")
+            postChangeNotification()
+        }
+    }
+
+    @Published var networkFixedWidth: Bool {
+        didSet {
+            UserDefaults.standard.set(networkFixedWidth, forKey: "networkFixedWidth")
+            postChangeNotification()
+        }
+    }
+
     // MARK: - 图表设置
     @Published var historyDataPoints: Int {
         didSet {
@@ -107,6 +125,9 @@ final class Settings: ObservableObject {
         self.memoryMenuBarDisplayMode = Self.displayMode(defaults, key: "memoryMenuBarDisplayMode")
         self.networkMenuBarDisplayMode = Self.displayMode(defaults, key: "networkMenuBarDisplayMode")
         self.diskMenuBarDisplayMode = Self.displayMode(defaults, key: "diskMenuBarDisplayMode")
+        self.powerMenuBarDisplayMode = Self.displayMode(defaults, key: "powerMenuBarDisplayMode")
+        self.powerItemVisible = Self.bool(defaults, key: "powerItemVisible", defaultValue: true)
+        self.networkFixedWidth = Self.bool(defaults, key: "networkFixedWidth", defaultValue: true)
 
         // 图表设置默认值
         self.historyDataPoints = defaults.object(forKey: "historyDataPoints") as? Int ?? 60
@@ -127,6 +148,13 @@ final class Settings: ObservableObject {
             return .text
         }
         return MenuBarDisplayMode(rawValue: rawValue) ?? .text
+    }
+
+    private static func bool(_ defaults: UserDefaults, key: String, defaultValue: Bool) -> Bool {
+        guard defaults.object(forKey: key) != nil else {
+            return defaultValue
+        }
+        return defaults.bool(forKey: key)
     }
 
     // MARK: - 嵌套类型

@@ -45,6 +45,19 @@ import Testing
 }
 
 @MainActor
+@Test func powerMonitorRecordsSafeOptionalSamples() {
+    let monitor = PowerMonitor()
+    let metrics = monitor.getCurrentMetrics()
+
+    #expect(monitor.history.dataPoints.last != nil)
+    if let watts = metrics.totalWatts {
+        #expect(watts.isFinite)
+        #expect(watts >= 0)
+    }
+    #expect(metrics.breakdown?.availableComponents.allSatisfy { $0.watts >= 0 } ?? true)
+}
+
+@MainActor
 @Test func processMonitorLimitsAndSortsRankings() {
     let monitor = ProcessMonitor()
     monitor.updateProcessList()
