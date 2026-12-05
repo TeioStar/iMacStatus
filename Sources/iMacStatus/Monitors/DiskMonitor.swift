@@ -5,6 +5,7 @@ import IOKit.storage
 @MainActor
 final class DiskMonitor: ObservableObject {
     @Published private(set) var allDisks: [DiskMetrics] = []
+    let history = HistoryBuffer<DiskUsageSample>(maxSize: 60)
 
     private var previousIO: (read: UInt64, write: UInt64, timestamp: Date)?
 
@@ -104,6 +105,9 @@ final class DiskMonitor: ObservableObject {
             return lhs.name < rhs.name
         }
         allDisks = sortedMetrics
+        if let rootDisk = sortedMetrics.first(where: { $0.mountPath == "/" }) ?? sortedMetrics.first {
+            history.append(DiskUsageSample(usagePercentage: rootDisk.usagePercentage))
+        }
         return sortedMetrics
     }
 

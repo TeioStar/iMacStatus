@@ -103,3 +103,7 @@ struct DiskMetrics: Identifiable, Sendable {
         return Double(used) / Double(total) * 100
     }
 }
+
+struct DiskUsageSample: Sendable {
+    let usagePercentage: Double
+}

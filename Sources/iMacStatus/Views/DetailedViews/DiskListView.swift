@@ -35,10 +35,22 @@ struct DiskListView: View {
                         }
                         .font(.caption2)
                         .foregroundStyle(.secondary)
+
+                        HStack {
+                            Text("读取 \(formatSpeed(disk.readSpeed))")
+                            Spacer()
+                            Text("写入 \(formatSpeed(disk.writeSpeed))")
+                        }
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.secondary)
                     }
                     .padding(.vertical, 3)
                 }
             }
         }
+    }
+
+    private func formatSpeed(_ speed: UInt64?) -> String {
+        speed.map(FormatUtils.formatSpeed) ?? "--"
     }
 }

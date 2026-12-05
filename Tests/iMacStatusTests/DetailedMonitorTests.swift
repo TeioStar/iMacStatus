@@ -39,6 +39,9 @@ import Testing
 
     #expect(disks.map(\.mountPoint) == monitor.allDisks.map(\.mountPoint))
     #expect(disks.allSatisfy { $0.used <= $0.total && $0.available <= $0.total })
+    if !disks.isEmpty {
+        #expect(monitor.history.dataPoints.last != nil)
+    }
 }
 
 @MainActor

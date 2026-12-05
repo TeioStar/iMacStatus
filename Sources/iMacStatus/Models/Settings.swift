@@ -62,6 +62,22 @@ final class Settings: ObservableObject {
         }
     }
 
+    @Published var cpuMenuBarDisplayMode: MenuBarDisplayMode {
+        didSet { persist(cpuMenuBarDisplayMode, forKey: "cpuMenuBarDisplayMode") }
+    }
+
+    @Published var memoryMenuBarDisplayMode: MenuBarDisplayMode {
+        didSet { persist(memoryMenuBarDisplayMode, forKey: "memoryMenuBarDisplayMode") }
+    }
+
+    @Published var networkMenuBarDisplayMode: MenuBarDisplayMode {
+        didSet { persist(networkMenuBarDisplayMode, forKey: "networkMenuBarDisplayMode") }
+    }
+
+    @Published var diskMenuBarDisplayMode: MenuBarDisplayMode {
+        didSet { persist(diskMenuBarDisplayMode, forKey: "diskMenuBarDisplayMode") }
+    }
+
     // MARK: - 图表设置
     @Published var historyDataPoints: Int {
         didSet {
@@ -87,6 +103,10 @@ final class Settings: ObservableObject {
         let iconStyleRaw = defaults.string(forKey: "iconStyle") ?? IconStyle.emoji.rawValue
         self.iconStyle = IconStyle(rawValue: iconStyleRaw) ?? .emoji
         self.decimalPlaces = defaults.object(forKey: "decimalPlaces") as? Int ?? 1
+        self.cpuMenuBarDisplayMode = Self.displayMode(defaults, key: "cpuMenuBarDisplayMode")
+        self.memoryMenuBarDisplayMode = Self.displayMode(defaults, key: "memoryMenuBarDisplayMode")
+        self.networkMenuBarDisplayMode = Self.displayMode(defaults, key: "networkMenuBarDisplayMode")
+        self.diskMenuBarDisplayMode = Self.displayMode(defaults, key: "diskMenuBarDisplayMode")
 
         // 图表设置默认值
         self.historyDataPoints = defaults.object(forKey: "historyDataPoints") as? Int ?? 60
@@ -97,6 +117,18 @@ final class Settings: ObservableObject {
         NotificationCenter.default.post(name: .settingsDidChange, object: nil)
     }
 
+    private func persist(_ mode: MenuBarDisplayMode, forKey key: String) {
+        UserDefaults.standard.set(mode.rawValue, forKey: key)
+        postChangeNotification()
+    }
+
+    private static func displayMode(_ defaults: UserDefaults, key: String) -> MenuBarDisplayMode {
+        guard let rawValue = defaults.string(forKey: key) else {
+            return .text
+        }
+        return MenuBarDisplayMode(rawValue: rawValue) ?? .text
+    }
+
     // MARK: - 嵌套类型
     enum IconStyle: String, CaseIterable {
         case emoji = "Emoji"
@@ -104,6 +136,20 @@ final class Settings: ObservableObject {
 
         var displayName: String {
             return self.rawValue
+        }
+    }
+
+    enum MenuBarDisplayMode: String, CaseIterable {
+        case text
+        case sparkline
+        case bar
+
+        var displayName: String {
+            switch self {
+            case .text: return "文字"
+            case .sparkline: return "趋势线"
+            case .bar: return "柱状图"
+            }
         }
     }
 }

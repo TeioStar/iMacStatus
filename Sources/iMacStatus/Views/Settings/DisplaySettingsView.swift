@@ -23,7 +23,31 @@ struct DisplaySettingsView: View {
                 }
                 .pickerStyle(.segmented)
             }
+
+            Section(header: Text("菜单栏显示")) {
+                displayModePicker("CPU", selection: $settings.cpuMenuBarDisplayMode)
+                displayModePicker("内存", selection: $settings.memoryMenuBarDisplayMode)
+                displayModePicker("网络", selection: $settings.networkMenuBarDisplayMode)
+                displayModePicker("磁盘", selection: $settings.diskMenuBarDisplayMode)
+
+                Text("趋势线会叠加当前值，柱状图仅显示最近采样。")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .padding()
+    }
+
+    @ViewBuilder
+    private func displayModePicker(
+        _ title: String,
+        selection: Binding<Settings.MenuBarDisplayMode>
+    ) -> some View {
+        Picker(title, selection: selection) {
+            ForEach(Settings.MenuBarDisplayMode.allCases, id: \.self) { mode in
+                Text(mode.displayName).tag(mode)
+            }
+        }
+        .pickerStyle(.segmented)
     }
 }

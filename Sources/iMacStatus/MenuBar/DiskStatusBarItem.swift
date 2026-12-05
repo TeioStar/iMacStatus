@@ -3,12 +3,23 @@ import AppKit
 /// 磁盘状态栏项
 @MainActor
 final class DiskStatusBarItem: StatusBarItem {
-    private let monitor = DiskMonitor()
+    private let monitor: DiskMonitor
+    private let popoverViewModel: DiskPopoverViewModel
     private var timer: Timer?
     private var currentDisks: [DiskMetrics] = []
 
-    override init(title: String = "DISK: --") {
-        super.init(title: title)
+    init(title: String = "DISK: --") {
+        let monitor = DiskMonitor()
+        let disks = monitor.getCurrentMetrics()
+        let popoverViewModel = DiskPopoverViewModel(disks: disks)
+        self.monitor = monitor
+        self.popoverViewModel = popoverViewModel
+        currentDisks = disks
+        super.init(
+            title: title,
+            rootView: DiskPopoverView(viewModel: popoverViewModel),
+            contentSize: NSSize(width: 400, height: 620)
+        )
         setupMenu()
         startMonitoring()
     }
@@ -34,6 +45,7 @@ final class DiskStatusBarItem: StatusBarItem {
 
     @objc private func handleSettingsChange() {
         recreateTimer()
+        updateDisplay()
     }
 
     private func recreateTimer() {
@@ -52,6 +64,7 @@ final class DiskStatusBarItem: StatusBarItem {
 
     private func updateDisplay() {
         currentDisks = monitor.getCurrentMetrics()
+        popoverViewModel.update(with: currentDisks)
         // 明确选择根分区 "/"
         guard let rootDisk = currentDisks.first(where: { $0.mountPath == "/" }) ?? currentDisks.first else {
             updateTitle("💾 --")
@@ -62,6 +75,23 @@ final class DiskStatusBarItem: StatusBarItem {
         let percentage = (Double(rootDisk.used) / Double(rootDisk.total)) * 100
 
         let iconStyle = Settings.shared.iconStyle
+        let displayMode = Settings.shared.diskMenuBarDisplayMode
+        if displayMode != .text {
+            let overlay = displayMode == .sparkline
+                ? String(format: "%.*f%%", Settings.shared.decimalPlaces, percentage)
+                : nil
+            let samples = monitor.history.dataPoints.map { $0.value.usagePercentage }
+            if let image = MenuBarRenderer.render(
+                mode: displayMode,
+                samples: samples,
+                color: IconProvider.diskColor(percentage: percentage),
+                maximumValue: 100,
+                overlayText: overlay
+            ) {
+                updateImage(image, accessibilityDescription: String(format: "磁盘已用 %.1f%%", percentage))
+            }
+            return
+        }
 
         switch iconStyle {
         case .emoji:

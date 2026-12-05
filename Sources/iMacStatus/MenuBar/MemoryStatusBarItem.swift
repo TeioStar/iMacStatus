@@ -3,12 +3,26 @@ import AppKit
 /// 内存状态栏项
 @MainActor
 final class MemoryStatusBarItem: StatusBarItem {
-    private let monitor = MemoryMonitor()
+    private let monitor: MemoryMonitor
+    private let popoverViewModel: MemoryPopoverViewModel
     private var timer: Timer?
     private var currentMetrics: MemoryMetrics?
 
-    override init(title: String = "MEM: --") {
-        super.init(title: title)
+    init(title: String = "MEM: --") {
+        let monitor = MemoryMonitor()
+        let metrics = monitor.getCurrentMetrics()
+        let popoverViewModel = MemoryPopoverViewModel(metrics: metrics)
+        self.monitor = monitor
+        self.popoverViewModel = popoverViewModel
+        currentMetrics = metrics
+        super.init(
+            title: title,
+            rootView: MemoryPopoverView(
+                viewModel: popoverViewModel,
+                history: monitor.history
+            ),
+            contentSize: NSSize(width: 380, height: 600)
+        )
         setupMenu()
         startMonitoring()
     }
@@ -34,6 +48,7 @@ final class MemoryStatusBarItem: StatusBarItem {
 
     @objc private func handleSettingsChange() {
         recreateTimer()
+        updateDisplay()
     }
 
     private func recreateTimer() {
@@ -53,11 +68,29 @@ final class MemoryStatusBarItem: StatusBarItem {
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
         guard let metrics = currentMetrics else { return }
+        popoverViewModel.update(with: metrics)
 
         let used = FormatUtils.formatBytes(metrics.used)
-        let percentage = (Double(metrics.used) / Double(metrics.total)) * 100
+        let percentage = metrics.usagePercentage
 
         let iconStyle = Settings.shared.iconStyle
+        let displayMode = Settings.shared.memoryMenuBarDisplayMode
+        if displayMode != .text {
+            let overlay = displayMode == .sparkline
+                ? String(format: "%.*f%%", Settings.shared.decimalPlaces, percentage)
+                : nil
+            let samples = monitor.history.dataPoints.map { $0.value.usagePercentage }
+            if let image = MenuBarRenderer.render(
+                mode: displayMode,
+                samples: samples,
+                color: IconProvider.memoryColor(percentage: percentage),
+                maximumValue: 100,
+                overlayText: overlay
+            ) {
+                updateImage(image, accessibilityDescription: String(format: "内存 %.1f%%", percentage))
+            }
+            return
+        }
 
         switch iconStyle {
         case .emoji:

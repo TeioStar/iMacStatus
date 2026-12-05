@@ -3,12 +3,30 @@ import AppKit
 /// 网络状态栏项
 @MainActor
 final class NetworkStatusBarItem: StatusBarItem {
-    private let monitor = NetworkMonitor()
+    private let monitor: NetworkMonitor
+    private let popoverViewModel: NetworkPopoverViewModel
     private var timer: Timer?
     private var currentMetrics: NetworkMetrics?
 
-    override init(title: String = "NET: --") {
-        super.init(title: title)
+    init(title: String = "NET: --") {
+        let monitor = NetworkMonitor()
+        let metrics = monitor.getCurrentMetrics()
+        let popoverViewModel = NetworkPopoverViewModel(
+            metrics: metrics,
+            interfaces: monitor.allInterfaces,
+            primaryInterfaceName: monitor.primaryInterface?.name
+        )
+        self.monitor = monitor
+        self.popoverViewModel = popoverViewModel
+        currentMetrics = metrics
+        super.init(
+            title: title,
+            rootView: NetworkPopoverView(
+                viewModel: popoverViewModel,
+                history: monitor.history
+            ),
+            contentSize: NSSize(width: 400, height: 600)
+        )
         setupMenu()
         startMonitoring()
     }
@@ -34,6 +52,7 @@ final class NetworkStatusBarItem: StatusBarItem {
 
     @objc private func handleSettingsChange() {
         recreateTimer()
+        updateDisplay()
     }
 
     private func recreateTimer() {
@@ -53,11 +72,38 @@ final class NetworkStatusBarItem: StatusBarItem {
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
         guard let metrics = currentMetrics else { return }
+        popoverViewModel.update(
+            metrics: metrics,
+            interfaces: monitor.allInterfaces,
+            primaryInterfaceName: monitor.primaryInterface?.name
+        )
 
         let down = FormatUtils.formatSpeed(metrics.downloadSpeed)
         let up = FormatUtils.formatSpeed(metrics.uploadSpeed)
 
         let iconStyle = Settings.shared.iconStyle
+        let displayMode = Settings.shared.networkMenuBarDisplayMode
+        if displayMode != .text {
+            let currentActivity = max(metrics.downloadSpeed, metrics.uploadSpeed)
+            let overlay = displayMode == .sparkline
+                ? "↓\(compactSpeed(metrics.downloadSpeed))"
+                : nil
+            let samples = monitor.history.dataPoints.map {
+                Double(max($0.value.downloadSpeed, $0.value.uploadSpeed))
+            }
+            if let image = MenuBarRenderer.render(
+                mode: displayMode,
+                samples: samples,
+                color: IconProvider.networkColor,
+                overlayText: overlay
+            ) {
+                updateImage(
+                    image,
+                    accessibilityDescription: "网络 ↓\(down) ↑\(up)，峰值 \(FormatUtils.formatSpeed(currentActivity))"
+                )
+            }
+            return
+        }
 
         switch iconStyle {
         case .emoji:
@@ -90,6 +136,18 @@ final class NetworkStatusBarItem: StatusBarItem {
     }
 
     // No deinit needed - Timer cleanup handled automatically
+
+    private func compactSpeed(_ bytesPerSecond: UInt64) -> String {
+        let units = ["B", "K", "M", "G", "T"]
+        var value = Double(bytesPerSecond)
+        var unitIndex = 0
+        while value >= 1024, unitIndex < units.count - 1 {
+            value /= 1024
+            unitIndex += 1
+        }
+        let precision = value >= 10 || unitIndex == 0 ? 0 : 1
+        return String(format: "%.*f%@/s", precision, value, units[unitIndex])
+    }
 }
 
 // MARK: - NSMenuDelegate

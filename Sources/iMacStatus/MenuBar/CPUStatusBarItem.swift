@@ -4,41 +4,24 @@ import AppKit
 @MainActor
 final class CPUStatusBarItem: StatusBarItem {
     private let monitor: CPUMonitor
-    private let memoryMonitor: MemoryMonitor
-    private let networkMonitor: NetworkMonitor
-    private let diskMonitor: DiskMonitor
     private let processMonitor: ProcessMonitor
     private let popoverViewModel: CPUPopoverViewModel
     private var timer: Timer?
     private var currentMetrics: CPUMetrics?
 
-    override init(title: String = "CPU: --") {
+    init(title: String = "CPU: --") {
         let monitor = CPUMonitor()
         let metrics = monitor.getCurrentMetrics()
-        let memoryMonitor = MemoryMonitor()
-        let networkMonitor = NetworkMonitor()
-        let diskMonitor = DiskMonitor()
         let processMonitor = ProcessMonitor()
-        let memoryMetrics = memoryMonitor.getCurrentMetrics()
-        _ = networkMonitor.getCurrentMetrics()
-        let disks = diskMonitor.getCurrentMetrics()
         processMonitor.updateProcessList()
-        let popoverViewModel = CPUPopoverViewModel(
-            metrics: metrics,
-            memoryMetrics: memoryMetrics,
-            networkInterfaces: networkMonitor.allInterfaces,
-            primaryInterfaceName: networkMonitor.primaryInterface?.name,
-            disks: disks
-        )
+        let popoverViewModel = CPUPopoverViewModel(metrics: metrics)
         self.monitor = monitor
-        self.memoryMonitor = memoryMonitor
-        self.networkMonitor = networkMonitor
-        self.diskMonitor = diskMonitor
         self.processMonitor = processMonitor
         self.popoverViewModel = popoverViewModel
         currentMetrics = metrics
 
-        let popoverController = PopoverHostingController(
+        super.init(
+            title: title,
             rootView: PopoverView(
                 viewModel: popoverViewModel,
                 history: monitor.history,
@@ -46,8 +29,6 @@ final class CPUStatusBarItem: StatusBarItem {
             ),
             contentSize: NSSize(width: 380, height: 680)
         )
-        super.init(title: title)
-        setPopoverController(popoverController)
         setupMenu()
         startMonitoring()
     }
@@ -74,6 +55,7 @@ final class CPUStatusBarItem: StatusBarItem {
 
     @objc private func handleSettingsChange() {
         recreateTimer()
+        updateDisplay()
     }
 
     private func recreateTimer() {
@@ -92,13 +74,28 @@ final class CPUStatusBarItem: StatusBarItem {
 
     private func updateDisplay() {
         currentMetrics = monitor.getCurrentMetrics()
-        let memoryMetrics = memoryMonitor.getCurrentMetrics()
-        _ = networkMonitor.getCurrentMetrics()
-        let disks = diskMonitor.getCurrentMetrics()
         processMonitor.updateProcessList()
         guard let metrics = currentMetrics else { return }
 
-        // 根据 iconStyle 设置决定显示方式
+        popoverViewModel.update(with: metrics)
+        let displayMode = Settings.shared.cpuMenuBarDisplayMode
+        if displayMode != .text {
+            let overlay = displayMode == .sparkline
+                ? String(format: "%.*f%%", Settings.shared.decimalPlaces, metrics.usage)
+                : nil
+            let samples = monitor.history.dataPoints.map { $0.value.usage }
+            if let image = MenuBarRenderer.render(
+                mode: displayMode,
+                samples: samples,
+                color: IconProvider.cpuColor(usage: metrics.usage),
+                maximumValue: 100,
+                overlayText: overlay
+            ) {
+                updateImage(image, accessibilityDescription: String(format: "CPU %.1f%%", metrics.usage))
+            }
+            return
+        }
+
         let iconStyle = Settings.shared.iconStyle
         let usage = metrics.usage
 
@@ -134,13 +131,6 @@ final class CPUStatusBarItem: StatusBarItem {
             updateAttributedTitle(attributedString)
         }
 
-        popoverViewModel.update(with: metrics)
-        popoverViewModel.updateDetails(
-            memoryMetrics: memoryMetrics,
-            networkInterfaces: networkMonitor.allInterfaces,
-            primaryInterfaceName: networkMonitor.primaryInterface?.name,
-            disks: disks
-        )
     }
 
     isolated deinit {
