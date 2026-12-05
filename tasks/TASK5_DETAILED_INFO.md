@@ -233,7 +233,8 @@ struct ProcessListView: View {
 
 - 进程监控需要使用 libproc，可能需要沙盒权限
 - 大小核区分在 Apple Silicon 上更准确，Intel Mac 可能无法区分
-- 磁盘 I/O 速度监控较复杂，可暂时不实现，标记为 TODO
+- 磁盘 I/O 速度已实现：`DiskMonitor` 通过 IOKit `IOBlockStorageDriver` 汇总累计读写字节，
+  `DiskListView` 按采样差值展示读取/写入速度。
 - 进程名获取可能失败（权限问题），需要错误处理
 - 内存分类计算参考 Activity Monitor 的逻辑
 - 网络接口名称（en0, en1 等）直接显示即可，无需翻译
