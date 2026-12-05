@@ -116,7 +116,8 @@
   - ✅ swift build -Xswiftc -warnings-as-errors 通过
   - ✅ git diff --check 通过
   - ✅ 进程监控性能 ~61ms
-- **注意**: 磁盘 I/O 速度保留 IOKit TODO (readSpeed/writeSpeed 为 nil)
+- **注意**: 磁盘 I/O 速度已由 `DiskMonitor` 通过 IOKit `IOBlockStorageDriver` 计算，
+  `DiskListView` 展示读取/写入速度；首次采样或系统无法提供累计值时显示 `--`。
 
 ### ⏸️ Task 6: 视觉美化与动画 (P2)
 - **状态**: 📋 准备就绪

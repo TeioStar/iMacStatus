@@ -1,5 +1,30 @@
 # iMacStatus 开发文档
 
+## 当前基线与验证入口
+
+当前收尾分支基于 `641f430`（v1.1.0）。工作区使用 Swift Package Manager，不需要
+额外依赖。
+
+推荐测试命令：
+
+```bash
+./scripts/test.sh
+```
+
+`scripts/test.sh` 会通过 `xcrun --find swift` 找到当前工具链，并显式加载
+`lib/swift/host/plugins/testing/libTestingMacros.dylib` 后执行 `swift test`。这样可以绕开
+部分机器上 Swift Testing 插件自动发现失败的问题。当前机器在 2026-12-05 实测：
+
+- `./scripts/test.sh`：14/14 通过。
+- `swift test`：14/14 通过；本次没有复现 TestingMacros 插件路径失败。
+- `swift build -c release`：通过。构建时如出现
+  `/Library/Developer/CommandLineTools/Developer/usr/lib` 或
+  `/Library/Developer/CommandLineTools/Developer/Library/Frameworks` 不存在的 `ld`
+  搜索路径警告，这是本机工具链环境警告，不是项目新增警告。
+
+真机 GUI、性能和长时间运行验收记录在 DELIVERY_REPORT.md；该报告区分了代码证据、
+实际桌面观察和因 Accessibility 权限无法观察的项目。
+
 ## 架构设计
 
 ### 整体架构
@@ -100,6 +125,16 @@ class StatusBarItem {
 - `formatSpeed()`: 速度格式化
 - `formatPercentage()`: 百分比格式化
 
+#### 5. 详情与设置视图 (`Views/`)
+
+- `PopoverView.swift`: CPU、内存、网络、磁盘和功耗详情
+- `Views/Charts/`: 最近 60 秒的 Swift Charts 图表
+- `Views/DetailedViews/`: 每核心 CPU、内存分类、多接口网络、磁盘卷和 Top 10 进程
+- `Views/Settings/`: 通用、显示和图表设置
+
+`DiskListView` 当前直接显示每个本地可浏览磁盘卷的读取和写入速度；速度由
+`DiskMonitor` 读取 `IOBlockStorageDriver` 的累计字节数并按采样间隔计算。
+
 ## 技术细节
 
 ### Swift 6 并发模型
@@ -188,6 +223,30 @@ Release 构建优化:
 - 链接时优化 (LTO)
 - Dead code stripping
 - 最终大小: ~136KB
+
+## 稳定测试脚本
+
+不要把并发执行的多个 SwiftPM 命令当作测试入口。使用下面的单一命令可复现测试：
+
+```bash
+./scripts/test.sh
+```
+
+脚本会在 TestingMacros 插件缺失时明确失败并打印插件路径，而不是静默跳过测试。
+普通 `swift test` 是否可用取决于当前 Swift 工具链；在本机 2026-12-05 已实测通过
+14/14。
+
+## 交付前检查
+
+```bash
+swift build -c release
+./scripts/test.sh
+git diff --check
+git status --short --branch
+```
+
+Release 构建的警告应只包含本机 CommandLineTools 的已知 `ld` 搜索路径警告；新增的
+Swift 编译警告应先修复再提交。
 
 ## 扩展开发
 
