@@ -11,25 +11,41 @@
 
 应用从当前工作区的 `.build/release/iMacStatus` 启动，启动日志为
 `iMacStatus 已启动`。启动后截图可见状态栏中的 CPU、内存、网络、磁盘和功耗指标，
-但当前 Orca Computer Use 对这个无窗口菜单栏进程返回 Accessibility permission denied；
-虽然权限查询显示 Accessibility 和截图权限为 granted，macOS `osascript` UI 脚本仍返回
-“不允许辅助访问”。因此无法可靠执行或观察需要菜单栏点击、弹出菜单或设置窗口的动作。
-以下项目没有把代码静态证据写成真机 GUI 通过。
+但当前 Orca Computer Use 对这个无窗口菜单栏进程仍返回 `permission_denied`；
+虽然 `orca computer permissions` 返回 Accessibility 和截图权限为 `granted`，系统设置中
+“设备控制和数据访问”也确认 `Orca Computer Use` 与 `Codex Computer Use` 均为 `on`，
+`get-app-state` 仍不能读取任何应用。直接用 `osascript` 访问菜单栏同样返回
+“osascript 不允许辅助访问”(-1719)。当前 CUA 能操作有窗口的系统设置，但无法把裸 Swift
+菜单栏进程注册为可操作目标，因此无法可靠执行或观察需要菜单栏点击、弹出菜单或设置窗口
+的动作；以下项目没有把代码静态证据写成真机 GUI 通过。
+
+本次补验的屏幕证据：
+
+- [初始状态栏（09:55）](.artifacts/gui-evidence/00-initial.png)：CPU、内存、网络、磁盘、
+  功耗五个状态项均可见。
+- [深色模式（10:03）](.artifacts/gui-evidence/05-system-dark-mode.png)：系统外观切换为
+  深色后，状态栏指标仍可见且可读；Popover/图表仍因菜单栏目标阻塞而未能打开。
+- [恢复自动外观（10:03）](.artifacts/gui-evidence/06-light-restored.png)：验收结束后已将
+  系统外观恢复为“自动”。
+
+初始截图到深色模式截图之间，状态栏读数发生了实际变化（例如 CPU `12.8%`→`12.0%`、
+内存 `12.51 GB`→`13.15 GB`、网络速率与功耗也变化），这只能证明后台状态栏刷新在运行，
+不能替代“打开时菜单动态更新”或图表滚动的 GUI 验收。
 
 ## 真机验收清单
 
 | 项目 | 结果 | 实际证据或阻塞 |
 | --- | --- | --- |
-| Popover 左键打开 | 未验收/阻塞 | `StatusBarItem` 已实现左键打开 Popover；Accessibility 不可用，未能实际点击验证 |
-| Popover 右键菜单 | 未验收/阻塞 | `StatusBarItem` 已实现右键菜单；系统 UI 自动化被拒绝 |
-| ESC 关闭 Popover | 未验收/阻塞 | Popover 使用 transient 行为，代码具备平台关闭路径；未能发送 ESC 并观察结果 |
-| 图表最近 60 秒滚动/更新 | 未验收/阻塞 | CPU、内存、网络、功耗历史缓冲均按 60 点设计，图表代码存在；未能打开 Popover 观察滚动更新 |
-| 菜单动态更新 | 未验收/阻塞 | 各状态项在 `menuWillOpen` 时重建菜单，静态代码证据存在；未能打开菜单验证 |
-| 设置持久化 | 未验收/阻塞 | `Settings` 使用 `UserDefaults` 保存刷新间隔、显示模式等；未能通过设置窗口修改后重启观察 |
-| 开机自启动 | 未验收/阻塞 | `LaunchAtLogin` 使用 `SMAppService.mainApp`；未能通过设置窗口切换并观察系统状态 |
+| Popover 左键打开（CPU/内存/网络/磁盘/功耗） | 仍阻塞 | 五个状态项在[初始截图](.artifacts/gui-evidence/00-initial.png)均可见；无法读取菜单栏 Accessibility，未能逐项左键打开并截图观察 |
+| Popover 右键菜单 | 仍阻塞 | `StatusBarItem` 已实现右键菜单，但 Orca `get-app-state` 与 `osascript` 均被拒绝，未能打开菜单并截图 |
+| ESC 关闭 Popover | 仍阻塞 | 因 Popover 无法打开，无法发送 ESC 后观察关闭结果；代码中的 transient 行为不作为真机通过证据 |
+| 菜单动态更新（打开时数据刷新） | 仍阻塞 | 后台状态栏读数在两张截图间变化，但未能打开右键菜单并在刷新间隔后读取菜单内容 |
+| 设置持久化（刷新间隔/显示模式） | 仍阻塞 | `Settings` 的 `UserDefaults` 静态实现仍在；未能通过设置窗口修改、重启应用并截图核对 |
+| 开机自启动 | 仍阻塞 | `LaunchAtLogin` 静态实现仍在；未能通过设置窗口切换开关并读取系统登录项状态 |
+| 图表 60 秒滚动更新 | 仍阻塞 | 未能打开任一 Popover 观察图表；60 点历史缓冲的代码/测试证据不替代 GUI 实测 |
+| 深色模式（Popover/图表/状态栏颜色） | 仍阻塞 | 已通过系统设置切换“自动→深色→自动”，并保留[深色模式截图](.artifacts/gui-evidence/05-system-dark-mode.png)与[恢复截图](.artifacts/gui-evidence/06-light-restored.png)；状态栏仍可读，但 Popover/图表无法打开，故整项不能判为通过 |
 | 进程监控 | 代码/测试通过，GUI 未验收 | `ProcessMonitor` 提供 Top 10 CPU/内存进程，相关测试通过；未能打开详情面板观察列表 |
 | 视觉美化 | 部分观察 | 状态栏指标在启动和 10 分钟后仍可见；SF Symbols、动态颜色、渐变等 GUI 细节未能逐项观察 |
-| 深色模式 | 未验收/阻塞 | `AppColorScheme` 已提供动态颜色；未能切换系统外观并检查 Popover/图表 |
 | 磁盘读写速度 | 代码/测试通过，GUI 未验收 | `DiskMonitor` 通过 IOKit 累计字节差值计算速度，`DiskListView` 展示读取/写入；未能打开磁盘详情 |
 
 ## 性能与长稳
@@ -107,15 +123,17 @@ TestingMacros 插件路径失败。其他工具链如果复现该环境问题，
 ### 收尾检查
 
 - `git diff --check`：通过。
-- 仅计划添加实际修改的文档和测试脚本，未使用 `git add -A` 或 `git add .`。
+- 本次仅新增真机验收报告与 `.artifacts/gui-evidence/` 证据截图，未修改产品代码。
 - 未修改 `/Applications/myProjects/iMacStaus`。
 
 ## 未完成项
 
-1. 本机 Accessibility/UI 自动化权限阻塞了 Popover、右键菜单、ESC、动态菜单、设置、
-   开机自启动、图表和深色模式的 GUI 实际验收；需要在具备可用辅助访问权限的桌面会话中
-   重新执行。
-2. CPU 空闲采样存在瞬时 4%–8.5% 读数；本次只完成测量和记录，没有进行超出收尾范围的
+1. 本机 Orca Computer Use 的运行时仍无法读取应用 Accessibility，阻塞了 Popover、右键菜单、
+   ESC、动态菜单、设置、开机自启动和图表的 GUI 实际验收；需要在能把菜单栏应用注册为
+   可操作目标的桌面会话中重新执行。
+2. 深色模式已经完成系统外观切换并恢复，但只观察到状态栏读数可读，Popover/图表颜色仍需
+   在可用辅助访问权限下补验。
+3. CPU 空闲采样存在瞬时 4%–8.5% 读数；本次只完成测量和记录，没有进行超出收尾范围的
    性能重构。
-3. 另有一个已有的 `iMacStatus` 进程（PID 84989）在本次验收前已运行；本报告的性能和
+4. 另有一个已有的 `iMacStatus` 进程（PID 84989）在本次验收前已运行；本报告的性能和
    长稳数据只针对本次启动的 PID 98279。
