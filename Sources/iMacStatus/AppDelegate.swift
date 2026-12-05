@@ -15,12 +15,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 初始化设置
         _ = Settings.shared
 
-        // 按 CPU、内存、网络、磁盘、功耗的顺序注册状态栏项目。
-        cpuItem = CPUStatusBarItem()
-        memoryItem = MemoryStatusBarItem()
-        networkItem = NetworkStatusBarItem()
-        diskItem = DiskStatusBarItem()
+        // NSStatusBar 中先创建的项目更靠右：先创建功耗项，使其位于最右（CPU 之后）。
         updatePowerItemVisibility()
+        diskItem = DiskStatusBarItem()
+        networkItem = NetworkStatusBarItem()
+        memoryItem = MemoryStatusBarItem()
+        cpuItem = CPUStatusBarItem()
 
         // 注册打开设置窗口的通知
         NotificationCenter.default.addObserver(
